@@ -9,6 +9,7 @@ import { projectLinkLabel } from "../lib/projectLinks";
 import { getProjects, type ProjectEntry } from "../lib/content";
 import { locales } from "../i18n/ui";
 import { mdxComponents } from "../components/content/mdxComponents";
+import ProjectIntro from "../components/content/ProjectIntro.astro";
 
 interface Props {
   entry: ProjectEntry;
@@ -28,6 +29,9 @@ const {
   images,
 } = entry.data;
 const { locale, slug } = entry;
+const lead = "lead" in entry.source.data ? entry.source.data.lead : undefined;
+const intro =
+  "intro" in entry.source.data ? entry.source.data.intro : undefined;
 const { Content, headings } = await render(entry.source);
 const t = useTranslations(locale);
 const alternates = Object.fromEntries(
@@ -82,5 +86,6 @@ const meta: MetaItem[] = [
   backLinkLabel={t("shell.backWork")}
   headings={headings}
 >
+  <ProjectIntro lead={lead} intro={intro} />
   <Content components={mdxComponents} />
 </DetailLayout>

@@ -16,6 +16,8 @@ const projectSchema = ({ image }: SchemaContext) =>
   z.object({
     title: z.string(),
     subtitle: z.string(),
+    lead: z.string().optional(),
+    intro: z.string().optional(),
     year: z.number(),
     status: z.enum([
       "released",
@@ -43,6 +45,8 @@ const postTranslationSchema = z.strictObject({
 const projectTranslationSchema = z.strictObject({
   title: z.string(),
   subtitle: z.string(),
+  lead: z.string().optional(),
+  intro: z.string().optional(),
 });
 
 function source(section: string) {

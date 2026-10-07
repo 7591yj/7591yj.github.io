@@ -2,6 +2,7 @@ import Accordion from "./Accordion.astro";
 import ColorText from "./ColorText.astro";
 import ContentImage from "./ContentImage.astro";
 import ImageGrid from "./ImageGrid.astro";
+import ProjectSummary from "./ProjectSummary.astro";
 import TerminalBlock from "./TerminalBlock.astro";
 import ImageContainer from "../ui/ImageContainer.astro";
 
@@ -13,5 +14,6 @@ export const mdxComponents = {
   ContentImage,
   ImageContainer,
   ImageGrid,
+  ProjectSummary,
   TerminalBlock,
 };
