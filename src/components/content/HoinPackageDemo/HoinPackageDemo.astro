@@ -1,0 +1,291 @@
+---
+import { renderManifest, renderPlan } from "./hoinPackageDemo";
+
+interface Props {
+  caption?: string;
+}
+
+const { caption } = Astro.props;
+const layout = "grouped";
+const locale = "en";
+---
+
+<figure
+  class="hpd"
+  data-hoin-package-demo
+  data-layout={layout}
+  data-locale={locale}
+>
+  <div class="hpd__frame">
+    <div class="hpd__controls">
+      <div class="hpd__control" role="group" aria-label="Manifest">
+        <span class="hpd__control-label">Manifest</span>
+        <button
+          type="button"
+          data-option="layout"
+          data-value="grouped"
+          aria-pressed="true"
+        >
+          By group
+        </button>
+        <button
+          type="button"
+          data-option="layout"
+          data-value="flat"
+          aria-pressed="false"
+        >
+          Class keys
+        </button>
+      </div>
+      <div class="hpd__control" role="group" aria-label="Folder names">
+        <span class="hpd__control-label">Folder names</span>
+        <button
+          type="button"
+          data-option="locale"
+          data-value="en"
+          aria-pressed="true"
+        >
+          English
+        </button>
+        <button
+          type="button"
+          data-option="locale"
+          data-value="ja"
+          aria-pressed="false"
+        >
+          日本語
+        </button>
+      </div>
+    </div>
+
+    <div class="hpd__panes">
+      <div class="hpd__pane">
+        <p class="hpd__pane-title">hoin-model.json</p>
+        <div class="hpd__code">
+          <code data-manifest set:html={renderManifest(layout, locale)} />
+        </div>
+      </div>
+      <div class="hpd__pane">
+        <p class="hpd__pane-title">Planned moves</p>
+        <ul
+          class="hpd__plan"
+          data-plan
+          aria-live="polite"
+          set:html={renderPlan(layout, locale)}
+        />
+      </div>
+    </div>
+  </div>
+  {caption && <figcaption class="hpd__caption">{caption}</figcaption>}
+</figure>
+
+<script>
+  import { initHoinPackageDemos } from "./hoinPackageDemo";
+  initHoinPackageDemos();
+  document.addEventListener("astro:page-load", initHoinPackageDemos);
+</script>
+
+<style>
+  .hpd {
+    margin: 2rem 0;
+  }
+
+  .hpd__frame {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+  }
+
+  .hpd__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+    padding: 0.875rem 1.25rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .hpd__control {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .hpd__control-label {
+    margin-right: 0.5rem;
+    color: var(--color-text-muted);
+    font: var(--label);
+    text-transform: uppercase;
+  }
+
+  .hpd__control button {
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-base);
+    cursor: pointer;
+    transition:
+      color var(--duration-fast),
+      border-color var(--duration-fast),
+      background-color var(--duration-fast);
+  }
+
+  .hpd__control button:hover {
+    border-color: var(--color-border-hover);
+    color: var(--color-text-primary);
+  }
+
+  .hpd__control button[aria-pressed="true"] {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-on-ink);
+  }
+
+  .hpd__panes {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+
+  .hpd__pane {
+    min-width: 0;
+    padding: 1.25rem;
+  }
+
+  .hpd__pane + .hpd__pane {
+    border-left: 1px solid var(--color-border);
+  }
+
+  .hpd__pane > .hpd__pane-title {
+    margin: 0 0 0.875rem;
+    color: var(--color-text-muted);
+    font: var(--label);
+    text-transform: uppercase;
+  }
+
+  .hpd__code {
+    overflow-x: auto;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+  }
+
+  :global(.prose) .hpd__code code {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    font-family: var(--font-mono);
+    font-size: inherit;
+    white-space: pre;
+  }
+
+  .hpd__code :global(.hpd-line) {
+    display: block;
+    color: var(--color-text-muted);
+    transition:
+      opacity var(--duration-fast),
+      color var(--duration-fast);
+  }
+
+  .hpd__code :global(.hpd-prop) {
+    color: var(--color-text-secondary);
+  }
+
+  .hpd__code :global(.hpd-str),
+  .hpd__code :global(.hpd-num) {
+    color: var(--color-text-primary);
+  }
+
+  .hpd__code :global(.hpd-line.is-active) {
+    margin-inline: -0.5rem;
+    padding-inline: 0.5rem;
+    border-radius: 0.25rem;
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  }
+
+  .hpd__code :global(.hpd-line.is-active .hpd-str) {
+    color: var(--color-accent);
+  }
+
+  .hpd__code :global(.hpd-line.is-idle) {
+    opacity: 0.45;
+  }
+
+  .hpd__code :global(.hpd-more) {
+    font-style: italic;
+  }
+
+  :global(.prose) .hpd__plan {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hpd__plan :global(.hpd-move) {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--color-border);
+    line-height: 1.4;
+  }
+
+  .hpd__plan :global(.hpd-move:first-child) {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .hpd__plan :global(.hpd-move__file) {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
+
+  .hpd__plan :global(.hpd-move__dest) {
+    color: var(--color-accent);
+    font-size: var(--font-size-md);
+    overflow-wrap: anywhere;
+  }
+
+  .hpd__plan :global(.hpd-move__note) {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .hpd__plan :global(.hpd-move__note code) {
+    font-size: 0.9em;
+  }
+
+  .hpd__caption {
+    margin-top: 0.625rem;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 719px) {
+    .hpd__panes {
+      grid-template-columns: 1fr;
+    }
+
+    .hpd__pane + .hpd__pane {
+      border-left: 0;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .hpd__controls {
+      padding-inline: 1rem;
+    }
+
+    .hpd__pane {
+      padding: 1rem;
+    }
+  }
+</style>
