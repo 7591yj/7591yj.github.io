@@ -1,0 +1,63 @@
+---
+interface Group {
+  label: string;
+  items: string[];
+}
+
+interface Props {
+  title?: string;
+  groups: Group[];
+}
+
+const { title = "Summary", groups } = Astro.props;
+---
+
+<section class="project-summary" aria-label={title}>
+  <p class="project-summary__title">{title}</p>
+  {
+    groups.map(({ label, items }) => (
+      <div class="project-summary__group">
+        <p class="project-summary__label">{label}</p>
+        <ul>
+          {items.map((item) => (
+            <li>{item}</li>
+          ))}
+        </ul>
+      </div>
+    ))
+  }
+</section>
+
+<style>
+  .project-summary {
+    margin: 0 0 1rem;
+    padding-block: 2rem;
+    border-block: 1px solid var(--color-border);
+  }
+
+  .project-summary > .project-summary__title {
+    margin: 0 0 1.5rem;
+    color: var(--color-text-primary);
+    font: 600 1.3125rem / 1.25 var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .project-summary__group + .project-summary__group {
+    margin-top: 1.5rem;
+  }
+
+  .project-summary__group > .project-summary__label {
+    margin: 0 0 0.5rem;
+    color: var(--color-accent);
+    font-size: var(--font-size-base);
+    font-weight: 600;
+  }
+
+  .project-summary__group > ul {
+    margin: 0;
+  }
+
+  :lang(ja) .project-summary > .project-summary__title {
+    letter-spacing: 0;
+  }
+</style>

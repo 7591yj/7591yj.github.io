@@ -1,0 +1,43 @@
+---
+interface Props {
+  lead?: string;
+  intro?: string;
+}
+
+const { lead, intro } = Astro.props;
+---
+
+{
+  (lead || intro) && (
+    <div class="project-intro">
+      {lead && <p class="project-intro__lead">{lead}</p>}
+      {intro && <p class="project-intro__context">{intro}</p>}
+    </div>
+  )
+}
+
+<style>
+  .project-intro {
+    margin-bottom: clamp(3rem, 6vw, 5rem);
+  }
+
+  .project-intro > .project-intro__lead {
+    max-width: none;
+    margin: 0 0 1.75rem;
+    color: var(--color-accent);
+    font: 600 clamp(1.875rem, 3vw, 2.5rem) / 1.18 var(--font-display);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    white-space: pre-line;
+  }
+
+  .project-intro > .project-intro__context {
+    max-width: none;
+    margin: 0;
+  }
+
+  :lang(ja) .project-intro__lead {
+    letter-spacing: 0;
+    word-break: auto-phrase;
+  }
+</style>
