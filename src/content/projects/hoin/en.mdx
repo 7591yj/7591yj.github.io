@@ -1,6 +1,14 @@
 ---
 title: "hoin"
 subtitle: "Local web UI / CLI for image character classification"
+lead: |-
+  Sort images locally
+  with dedicated models.
+  Review every move,
+  undo at your will.
+intro: >-
+  Local web UI and CLI for organizing images by character.
+  Built Rust CLI, the browser workflow, and the model-package format.
 year: 2026
 status: released
 link: "https://github.com/hoinworks/"
@@ -10,56 +18,102 @@ tech:
   - Rust
 ---
 
-### Project Overview
+import HoinPackageDemo from "@/components/content/HoinPackageDemo/HoinPackageDemo.astro";
 
-> `hoin` is a result of collaborative work with [Midori](https://github.com/faransansj).
+<ProjectSummary
+  groups={[
+    {
+      label: "Problem",
+      items: [
+        "Sorting images by character means picking a folder for every file by hand.",
+        "Lookalike characters get misfiled, by people and by classifiers.",
+        "Tools that move files right after classifying leave the mistakes to find later.",
+      ],
+    },
+    {
+      label: "What I built",
+      items: [
+        "A preview step that shows every proposed move before any file changes, in the browser and as a CLI dry run.",
+        "A confidence threshold that keeps weak guesses out of the move plan.",
+        "A model-package format, so new classifiers ship without a new app release.",
+      ],
+    },
+    {
+      label: "Result",
+      items: [
+        "A Rust CLI and a local web UI. Images never leave the user's machine.",
+        "One click reverts the last batch of moves.",
+        "The CLI reports every run as JSON that other tools can read.",
+      ],
+    },
+  ]}
+/>
 
-A local web UI / CLI for image character classification.
+### Review step is needed
 
-`hoin` consists of the main repo with the same name providing the web UI / CLI / Electron app, and models for targeted character classification.
+Sorting an image collection by character means picking a folder for every file. It gets repetitive fast, and characters who look alike end up in the wrong place.
 
-### Technical Stack
+A classifier can suggest the folder, but it trips over the same lookalikes a person does. If the tool moves files the moment it classifies them, the mistakes surface later, one file at a time. I wanted a step between the guess and the move.
 
-- **Rust** powers the `hoin` CLI, filesystem operations, model package resolution, image preprocessing, and ONNX inference path.
-- **ONNX Runtime** is used through Rust bindings so model packages can ship portable classifier artifacts instead of application-specific code.
-- **TypeScript / Node.js** power the local web server and JSON API, including folder browsing, thumbnail generation, model discovery, preview/apply flows, progress reporting, and revert actions.
-- **Vite+** builds the browser UI and keeps the frontend lightweight enough to ship as part of the local release package.
-- **Shared Rust metadata schema** defines the model manifest contract used by both the app and independent model repositories.
+<ContentImage
+  src="/images/projects/hoin/browse.webp"
+  alt="hoin displaying six unsorted character portraits with the holo-hoin model selected"
+  caption="Six unsorted portraits, with the holo-hoin model and a target folder selected."
+/>
 
-### Key Features
+### Preview before moving files
 
-- **CLI categorization workflow**
-  - Runs one-shot classification against a target directory.
-  - Supports dry-run previews before moving files.
-  - Emits JSON output for moves, skipped files, failures, already-categorized entries, and summary data.
-  - Supports confidence threshold filtering through `--min-confidence`.
-- **Local web UI**
-  - Browses allowed local folders and model directories.
-  - Shows thumbnails, selected files, planned destination folders, categorize status, and progress.
-  - Applies categorization plans and can revert performed moves.
-- **Model package system**
-  - Selects models through `--model-dir`, `HOIN_MODEL_DIR`, or local `./models` discovery.
-  - Reads `hoin-model.json` manifests containing ONNX artifact paths and class routing metadata.
-  - Supports localized destination paths, including Japanese labels when model metadata provides them.
-- **Release-oriented packaging**
-  - Separates application releases from model releases.
-  - Allows each model repository to own its training workflow, artifacts, release process, and adapter code.
+Classification in hoin moves nothing on its own. The browser shows each proposed folder with the thumbnails that would go into it, and the user picks which moves to apply. The CLI has the same step as a dry run.
 
-### Problem Solved
+A minimum confidence setting drops weak predictions from the plan. With the threshold at 0.3, four of the six demo portraits made it in. Korone and Su stayed where they were, left for manual sorting.
 
-Image character datasets often start as a messy folder of unsorted files. Sorting them manually is slow, repetitive, and error-prone, especially when the target taxonomy has many visually similar classes.
+<ContentImage
+  src="/images/projects/hoin/preview.webp"
+  alt="hoin showing four proposed character folders, confidence scores, selected portraits, and the Apply selected button"
+  caption="The move plan. Each folder expands to show its files and confidence scores. Nothing has moved yet."
+/>
 
-`hoin` reduces that friction by turning classification into a local, reviewable workflow:
+### Model packages instead of hard-coded classes
 
-1. Pick a model package.
-2. Preview where files would be moved.
-3. Apply the plan only after checking the result.
-4. Revert moves when the output needs correction.
+Every classifier has its own characters and folder names. I didn't want those baked into the app, so I designed a model-package format.
 
-The project intentionally keeps the workflow local and single-user. Files stay on the user's machine, while the app focuses on making batch classification safer than a black-box script that immediately mutates the directory.
+A package is a folder with the ONNX file and a `hoin-model.json`. For each output index, the manifest gives a class key and the folder that class routes to, with an optional Japanese path. Switch the manifest below and watch the plan change. The model and its predictions stay the same.
 
-### Highlights
+<HoinPackageDemo caption="The four portraits from the demo collection, routed by two manifests for the same model." />
 
-Built the application as a model-agnostic tool rather than a single hard-coded classifier. The CLI, web UI, and metadata schema can work with separately released model packages, which keeps the core app maintainable while still allowing targeted character classifiers to evolve independently.
+hoin reads the manifest when a model is selected. If a class has no `ja` path, the English one is used. A new classifier, or a new folder layout for an old one, is a new package. The app stays the same.
 
-The most important design decision was making categorization previewable. Both CLI dry-runs and the web UI's preview/apply flow make filesystem changes explicit before execution, which is essential for a tool that reorganizes a user's local image collection.
+<ContentImage
+  src="/images/projects/hoin/localized.webp"
+  alt="hoin previewing Japanese destination folder names with the Japanese character names option enabled"
+  caption="The same model with Japanese folder names turned on. The preview shows the new names before anything moves."
+/>
+
+### Undoing the last batch
+
+Applying the plan moves the four files. If the result looks wrong, Revert last puts every file back, so nobody has to retrace the moves by hand.
+
+<ImageGrid columns={2}>
+  <ContentImage
+    src="/images/projects/hoin/result.webp"
+    alt="hoin reporting four applied file moves and showing the Revert last button"
+    caption="Applied. Four files moved, two left in place."
+  />
+  <ContentImage
+    src="/images/projects/hoin/revert.webp"
+    alt="hoin showing the original six portraits again and confirming Reverted 4 files in the status bar"
+    caption="Reverted. All four files are back where they started."
+  />
+</ImageGrid>
+
+The CLI reports moved, skipped, and failed files as JSON. Each run leaves a record, and other scripts can read it.
+
+### What shipped
+
+hoin was built with [Midori](https://github.com/faransansj).
+
+Rust and ONNX Runtime handle classification and file operations. TypeScript and Bun run the local web UI and its API.
+
+[Explore hoin on GitHub](https://github.com/hoinworks/).
+
+_Screenshots captured from hoin v0.1.3 with the holo-hoin model. Demo portraits: © COVER Corp., from the [official hololive talent profiles](https://hololive.hololivepro.com/en/talents/)._
