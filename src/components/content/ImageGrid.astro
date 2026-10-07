@@ -10,6 +10,16 @@ const colClass = {
 }[columns];
 ---
 
-<div class={`grid ${colClass} gap-3`}>
+<div class={`image-grid grid ${colClass} gap-3`}>
   <slot />
 </div>
+
+<style>
+  .image-grid > :global(.content-image) {
+    margin: 0;
+  }
+
+  .image-grid:has(> :global(.content-image)) {
+    row-gap: 1.5rem;
+  }
+</style>
