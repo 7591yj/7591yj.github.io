@@ -11,6 +11,21 @@ My portfolio and blog at [7591yj.com](https://7591yj.com).
 Posts and projects live in `src/content/`, with shared metadata in `en.mdx`
 and translations alongside it.
 
+## Writing a project
+
+```sh
+pnpm new:project my-project "My project"
+```
+
+Creates `src/content/projects/my-project/en.mdx`. The title defaults to the slug.
+
+Optional `lead` and `intro` fields create opening; a large accent-colored
+sentence about the project's main benefit, followed by a context paragraph.
+
+Add `ja.mdx` and other languages beside `en.mdx` with only localized `title`, `subtitle`,
+and optional `lead` and `intro` in its frontmatter, followed by the translated body. Shared
+metadata comes from `en.mdx`; a project appears in Japanese once that file exists.
+
 ## Development
 
 Use Node.js and pnpm. The Nix dev shell provides both. With Nix and direnv

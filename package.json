@@ -4,6 +4,7 @@
   "version": "0.0.1",
   "packageManager": "pnpm@10.11.0",
   "scripts": {
+    "new:project": "node scripts/new-project.mjs",
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
