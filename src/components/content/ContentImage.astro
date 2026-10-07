@@ -2,10 +2,11 @@
 interface Props {
   src: string;
   alt?: string;
+  caption?: string;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
 }
 
-const { src, alt = "", size = "xl" } = Astro.props;
+const { src, alt = "", caption, size = "xl" } = Astro.props;
 
 const sizeMap: Record<string, string> = {
   xs: "320px",
@@ -16,7 +17,7 @@ const sizeMap: Record<string, string> = {
 };
 ---
 
-<div
+<figure
   class={`content-image content-image--${size}`}
   style={`max-width: ${sizeMap[size]}`}
 >
@@ -27,20 +28,28 @@ const sizeMap: Record<string, string> = {
     loading="lazy"
     decoding="async"
   />
-</div>
+  {caption && <figcaption class="content-image__caption">{caption}</figcaption>}
+</figure>
 
 <style>
   .content-image {
     margin: 2rem auto;
-    overflow: hidden;
-    border-radius: 0.375rem;
-    background: var(--color-bg-secondary);
   }
 
   .content-image__img {
     display: block;
     width: 100%;
     object-fit: contain;
+    border-radius: 0.375rem;
+    background: var(--color-bg-secondary);
+  }
+
+  .content-image__caption {
+    margin-top: 0.625rem;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-wrap: pretty;
   }
 
   @media (max-width: 719px) {
