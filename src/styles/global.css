@@ -24,7 +24,8 @@
 }
 
 /* Capture the themed UI with its backdrop in the root's circle reveal. */
-html:active-view-transition-type(theme) :not(.shell-cursor) {
+html:active-view-transition-type(theme)
+  :not(.shell-cursor, .shell-cursor-trail) {
   view-transition-name: none;
 }
 
