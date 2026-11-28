@@ -9,5 +9,5 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://7591yj.com/sitemap-index.xml
+Sitemap: https://www.7591yj.com/sitemap-index.xml
 Crawl-delay: 10
