@@ -385,6 +385,7 @@ function initField(root: HTMLElement) {
     if (Math.hypot(ox, oy) <= dragSlop) return;
     moved = true;
     if (!free) axis = Math.abs(ox) > Math.abs(oy) * ORBIT_RATIO ? "x" : "y";
+    refreshCursor();
   }
 
   const release = () => {
@@ -394,6 +395,7 @@ function initField(root: HTMLElement) {
     if (moved) suppressClick = true;
     if (!reduced) orbit(vx * 4);
     goTo(Math.round(tPos - (reduced ? 0 : vy / 18)));
+    refreshCursor();
   };
   window.addEventListener("pointerup", release);
   window.addEventListener("pointercancel", release);
@@ -584,7 +586,7 @@ function initField(root: HTMLElement) {
 
   // cursor.ts asks the field for its cursor state first.
   aimWith((el) => {
-    if (dragging) return { state: "drag", label: dragLabel };
+    if (dragging && moved) return { state: "drag", label: dragLabel };
     if (!settled()) return { state: "idle" };
     return el ? elementAim(el) : null;
   });

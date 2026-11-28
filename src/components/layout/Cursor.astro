@@ -13,56 +13,221 @@ const { openLabel } = Astro.props;
   data-open-label={openLabel}
   aria-hidden="true"
 >
-  <span class="shell-cursor__cross"></span>
-  <span class="shell-cursor__label" data-shell-cursor-label hidden></span>
+  <span class="shell-cursor__core"></span>
+  <span class="shell-cursor__caret"></span>
 </div>
 
+<div
+  class="shell-cursor-trail"
+  data-shell-cursor-trail
+  data-state="hidden"
+  aria-hidden="true"
+>
+  <span class="shell-cursor-trail__ring"></span>
+</div>
+
+<div
+  class="shell-cursor-hud"
+  data-shell-cursor-hud
+  data-state="hidden"
+  aria-hidden="true"
+>
+  <span class="shell-cursor-hud__label" data-shell-cursor-label hidden></span>
+</div>
+
+<script is:inline>
+  (function () {
+    if (window !== window.top) return;
+    if (!matchMedia("(pointer: fine) and (hover: hover)").matches) return;
+    try {
+      const raw = sessionStorage.getItem("cursor-pos");
+      if (!raw) return;
+      const pos = JSON.parse(raw);
+      if (
+        !pos ||
+        typeof pos.x !== "number" ||
+        typeof pos.y !== "number" ||
+        (typeof pos.ts === "number" && Date.now() - pos.ts > 10000)
+      ) {
+        return;
+      }
+      const transform = "translate3d(" + pos.x + "px, " + pos.y + "px, 0)";
+      for (const layer of document.querySelectorAll(
+        "[data-shell-cursor], [data-shell-cursor-trail], [data-shell-cursor-hud]",
+      )) {
+        layer.style.transform = transform;
+        layer.dataset.state = "idle";
+      }
+      document.documentElement.classList.add("has-cursor");
+    } catch {
+      return;
+    }
+  })();
+</script>
+
 <style>
-  .shell-cursor {
+  .shell-cursor,
+  .shell-cursor-trail,
+  .shell-cursor-hud {
+    display: none;
     position: fixed;
     top: 0;
     left: 0;
     z-index: var(--z-cursor);
     pointer-events: none;
     will-change: transform;
+  }
+
+  .shell-cursor,
+  .shell-cursor-trail {
+    width: 0;
+    height: 0;
+    mix-blend-mode: difference;
+  }
+
+  .shell-cursor {
     view-transition-name: shell-cursor;
   }
 
-  .shell-cursor__cross {
+  .shell-cursor-trail {
+    view-transition-name: shell-cursor-trail;
+  }
+
+  :global(html.has-cursor) .shell-cursor,
+  :global(html.has-cursor) .shell-cursor-trail,
+  :global(html.has-cursor) .shell-cursor-hud {
+    display: block;
+  }
+
+  .shell-cursor__core {
     position: absolute;
     top: 0;
     left: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--cursor-invert);
+    translate: -50% -50%;
     transition:
-      scale 450ms var(--ease-out-expo),
-      rotate 450ms var(--ease-out-expo),
-      opacity 200ms;
+      scale 240ms var(--ease-out-expo),
+      opacity 160ms var(--ease-out-quart);
   }
 
-  .shell-cursor__cross::before,
-  .shell-cursor__cross::after {
-    content: "";
+  .shell-cursor__caret {
     position: absolute;
-    background: var(--color-text-primary);
+    top: 0;
+    left: 0;
+    width: 1.5px;
+    height: 18px;
+    border-radius: 1px;
+    background: var(--cursor-invert);
+    translate: -50% -50%;
+    opacity: 0;
+    scale: 1 0.35;
+    transition:
+      scale 240ms var(--ease-out-expo),
+      opacity 150ms var(--ease-out-quart);
   }
 
-  .shell-cursor__cross::before {
-    width: 1.1rem;
-    height: 1px;
-    left: -0.55rem;
-    top: -0.5px;
-  }
-
-  .shell-cursor__cross::after {
-    width: 1px;
-    height: 1.1rem;
-    left: -0.5px;
-    top: -0.55rem;
-  }
-
-  .shell-cursor__label {
+  .shell-cursor-trail__ring {
     position: absolute;
-    top: 0.8rem;
-    left: 0.8rem;
+    top: 0;
+    left: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 1px solid var(--cursor-invert);
+    background: transparent;
+    translate: -50% -50%;
+    opacity: 0.48;
+    transition:
+      width 280ms var(--ease-out-expo),
+      height 280ms var(--ease-out-expo),
+      border-width 180ms var(--ease-out-quart),
+      scale 260ms var(--ease-out-expo),
+      opacity 180ms var(--ease-out-quart);
+  }
+
+  .shell-cursor[data-state="hidden"] .shell-cursor__core,
+  .shell-cursor[data-state="hidden"] .shell-cursor__caret,
+  .shell-cursor-trail[data-state="hidden"] .shell-cursor-trail__ring {
+    opacity: 0;
+    scale: 0.4;
+  }
+
+  .shell-cursor[data-state="text"] .shell-cursor__core {
+    opacity: 0;
+    scale: 0.35;
+  }
+
+  .shell-cursor[data-state="text"] .shell-cursor__caret {
+    opacity: 1;
+    scale: 1 1;
+  }
+
+  .shell-cursor-trail[data-state="text"] .shell-cursor-trail__ring {
+    opacity: 0;
+    scale: 0.5;
+  }
+
+  .shell-cursor-trail.is-framed .shell-cursor-trail__ring {
+    opacity: 0;
+    scale: 0.65;
+  }
+
+  .shell-cursor.is-framed .shell-cursor__core {
+    scale: 0.9;
+  }
+
+  .shell-cursor-trail[data-state="target"]:not(.is-framed)
+    .shell-cursor-trail__ring {
+    width: 22px;
+    height: 22px;
+    opacity: 0.9;
+  }
+
+  .shell-cursor-trail:is([data-state="open"], [data-state="peek"])
+    .shell-cursor-trail__ring {
+    width: 25px;
+    height: 25px;
+    opacity: 1;
+  }
+
+  .shell-cursor:is([data-state="open"], [data-state="peek"])
+    .shell-cursor__core {
+    scale: 0.65;
+  }
+
+  .shell-cursor[data-state="drag"] .shell-cursor__core {
+    scale: 0.75;
+  }
+
+  .shell-cursor-trail[data-state="drag"] .shell-cursor-trail__ring {
+    width: 14px;
+    height: 14px;
+    border-width: 1.5px;
+    opacity: 0.95;
+  }
+
+  .shell-cursor[data-state="disabled"] .shell-cursor__core {
+    opacity: 0.35;
+    scale: 0.75;
+  }
+
+  .shell-cursor-trail[data-state="disabled"] .shell-cursor-trail__ring {
+    opacity: 0.2;
+    scale: 0.75;
+  }
+
+  .shell-cursor.is-down .shell-cursor__core,
+  .shell-cursor-trail.is-down .shell-cursor-trail__ring {
+    scale: 0.84;
+  }
+
+  .shell-cursor-hud__label {
+    position: absolute;
+    top: 0.95rem;
+    left: 0.95rem;
     padding: 0.3rem 0.45rem;
     border-radius: 0.2rem;
     white-space: nowrap;
@@ -74,97 +239,88 @@ const { openLabel } = Astro.props;
     opacity: 0;
     translate: -0.25rem -0.25rem;
     transition:
-      opacity 180ms var(--ease-out-quart),
-      translate 400ms var(--ease-out-expo),
-      background-color var(--duration-normal);
+      opacity 160ms var(--ease-out-quart),
+      translate 300ms var(--ease-out-expo);
   }
 
-  .shell-cursor[data-state="hidden"] .shell-cursor__cross {
-    opacity: 0;
-    scale: 0.4;
-  }
-
-  .shell-cursor[data-state="target"] .shell-cursor__cross {
-    scale: 0.5;
-  }
-
-  .shell-cursor[data-state="drag"] .shell-cursor__cross {
-    rotate: 45deg;
-    scale: 0.8;
-  }
-
-  .shell-cursor:is(
+  .shell-cursor-hud:is(
       [data-state="open"],
       [data-state="drag"],
       [data-state="peek"]
     )
-    .shell-cursor__label {
+    .shell-cursor-hud__label {
     opacity: 1;
     translate: none;
   }
 
-  .shell-cursor[data-state="open"] .shell-cursor__label {
-    background: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-
-  .shell-cursor[data-state="open"] .shell-cursor__label::after {
+  .shell-cursor-hud[data-state="open"] .shell-cursor-hud__label::after {
     content: " ↗";
   }
 
-  @media not ((any-hover: hover) and (any-pointer: fine)) {
-    .shell-cursor {
-      display: none;
-    }
-  }
-
-  .shell-cursor.is-flip-x .shell-cursor__label {
-    left: auto;
-    right: 0.8rem;
-  }
-
-  .shell-cursor.is-flip-y .shell-cursor__label {
-    top: auto;
-    bottom: 0.8rem;
-  }
-
-  .shell-cursor[data-state="disabled"] .shell-cursor__label {
-    opacity: 0.5;
+  .shell-cursor-hud[data-state="disabled"] .shell-cursor-hud__label {
+    opacity: 0.55;
     translate: none;
   }
 
-  .shell-cursor[data-state="disabled"] .shell-cursor__cross {
-    opacity: 0.35;
-    rotate: 45deg;
-    scale: 0.7;
+  .shell-cursor-hud.is-flip-x .shell-cursor-hud__label {
+    left: auto;
+    right: 0.95rem;
+  }
+
+  .shell-cursor-hud.is-flip-y .shell-cursor-hud__label {
+    top: auto;
+    bottom: 0.95rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .shell-cursor__cross,
-    .shell-cursor__label {
+    .shell-cursor__core,
+    .shell-cursor__caret,
+    .shell-cursor-trail__ring,
+    .shell-cursor-hud__label {
       transition: none;
     }
   }
 </style>
 
 <style is:global>
-  /* cursor.ts sets has-cursor on <html> to hide the native cursor. */
+  /* cursor.ts sets has-cursor on <html> only while the custom cursor is active. */
   html.has-cursor,
   html.has-cursor * {
     cursor: none !important;
   }
 
-  html.has-cursor :is(input, textarea, [contenteditable]) {
+  html.has-cursor
+    :is(
+      input:not(
+        [type="button"],
+        [type="submit"],
+        [type="reset"],
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"]
+      ),
+      textarea,
+      [contenteditable]:not([contenteditable="false"])
+    ) {
     cursor: text !important;
+  }
+
+  html.has-cursor iframe {
+    cursor: auto !important;
   }
 
   /* The cursor persists outside page view transitions. */
   ::view-transition-group(shell-cursor),
-  ::view-transition-new(shell-cursor) {
+  ::view-transition-new(shell-cursor),
+  ::view-transition-group(shell-cursor-trail),
+  ::view-transition-new(shell-cursor-trail) {
     animation: none;
   }
 
-  ::view-transition-old(shell-cursor) {
+  ::view-transition-old(shell-cursor),
+  ::view-transition-old(shell-cursor-trail) {
     display: none;
   }
 </style>

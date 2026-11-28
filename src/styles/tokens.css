@@ -13,6 +13,8 @@
 
   --color-ink: #222222;
   --color-on-ink: #f4f4f4;
+
+  --cursor-invert: #ffffff;
 }
 
 [data-theme="dark"] {
@@ -98,5 +100,5 @@
   --z-overlay: 300;
   --z-modal: 400;
   --z-toast: 500;
-  --z-cursor: 600;
+  --z-cursor: 9999;
 }
