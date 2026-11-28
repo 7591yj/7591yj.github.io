@@ -3,6 +3,7 @@ let mouse = matchMedia("(pointer: fine) and (hover: hover)").matches;
 const listeners = new Set<(mouse: boolean) => void>();
 
 function track(event: PointerEvent) {
+  if (!event.pointerType) return;
   const next = event.pointerType === "mouse";
   if (next === mouse) return;
   mouse = next;
