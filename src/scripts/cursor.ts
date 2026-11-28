@@ -142,7 +142,6 @@ function moveTrail() {
   trail!.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
 }
 
-// The rAF loop only runs while the ring is catching up, so it idles at rest.
 function stepTrail() {
   trailRaf = 0;
   if (!trail || !inViewport || x < 0) return;
@@ -260,7 +259,6 @@ function listen() {
     if (document.hidden) hide();
   });
 
-  // Pause the custom cursor during native HTML5 drag-and-drop.
   window.addEventListener("dragstart", (event) => {
     // A canceled dragstart (the field) fires no dragend to restore the cursor.
     if (event.defaultPrevented) return;
@@ -289,13 +287,12 @@ function listen() {
         );
       else sessionStorage.removeItem(POS_KEY);
     } catch {
-      // Storage can be unavailable; the cursor just reappears on next move.
+      return;
     }
   };
   window.addEventListener("pageswap", () => save(true));
   window.addEventListener("pagehide", () => save(false));
 
-  // Re-sync cleanly when returning via bfcache.
   window.addEventListener("pageshow", (event) => {
     savedForSwap = false;
     leftViewport = false;

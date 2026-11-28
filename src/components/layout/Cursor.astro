@@ -6,7 +6,6 @@ interface Props {
 const { openLabel } = Astro.props;
 ---
 
-<!-- Primary instant pointer layer (1:1 coordinates, zero latency) -->
 <div
   class="shell-cursor"
   data-shell-cursor
@@ -18,7 +17,6 @@ const { openLabel } = Astro.props;
   <span class="shell-cursor__caret"></span>
 </div>
 
-<!-- Tight follower ring (yields cleanly to native .shell-target on dock/top controls) -->
 <div
   class="shell-cursor-trail"
   data-shell-cursor-trail
@@ -28,7 +26,6 @@ const { openLabel } = Astro.props;
   <span class="shell-cursor-trail__ring"></span>
 </div>
 
-<!-- Flat monochrome label HUD -->
 <div
   class="shell-cursor-hud"
   data-shell-cursor-hud
@@ -102,7 +99,6 @@ const { openLabel } = Astro.props;
     display: block;
   }
 
-  /* Primary 6px dot (matches stack-leader r=3 dot) */
   .shell-cursor__core {
     position: absolute;
     top: 0;
@@ -117,7 +113,6 @@ const { openLabel } = Astro.props;
       opacity 160ms var(--ease-out-quart);
   }
 
-  /* Prose vertical I-beam caret */
   .shell-cursor__caret {
     position: absolute;
     top: 0;
@@ -134,7 +129,6 @@ const { openLabel } = Astro.props;
       opacity 150ms var(--ease-out-quart);
   }
 
-  /* Tight 1px follower ring */
   .shell-cursor-trail__ring {
     position: absolute;
     top: 0;
@@ -154,7 +148,6 @@ const { openLabel } = Astro.props;
       opacity 180ms var(--ease-out-quart);
   }
 
-  /* Hidden state */
   .shell-cursor[data-state="hidden"] .shell-cursor__core,
   .shell-cursor[data-state="hidden"] .shell-cursor__caret,
   .shell-cursor-trail[data-state="hidden"] .shell-cursor-trail__ring {
@@ -162,7 +155,6 @@ const { openLabel } = Astro.props;
     scale: 0.4;
   }
 
-  /* Prose text state */
   .shell-cursor[data-state="text"] .shell-cursor__core {
     opacity: 0;
     scale: 0.35;
@@ -178,7 +170,6 @@ const { openLabel } = Astro.props;
     scale: 0.5;
   }
 
-  /* Yield cleanly when native .shell-target already highlights dock/top controls */
   .shell-cursor-trail.is-framed .shell-cursor-trail__ring {
     opacity: 0;
     scale: 0.65;
@@ -188,7 +179,6 @@ const { openLabel } = Astro.props;
     scale: 0.9;
   }
 
-  /* Interactive hover states */
   .shell-cursor-trail[data-state="target"]:not(.is-framed)
     .shell-cursor-trail__ring {
     width: 22px;
@@ -208,7 +198,6 @@ const { openLabel } = Astro.props;
     scale: 0.65;
   }
 
-  /* Drag state */
   .shell-cursor[data-state="drag"] .shell-cursor__core {
     scale: 0.75;
   }
@@ -220,7 +209,6 @@ const { openLabel } = Astro.props;
     opacity: 0.95;
   }
 
-  /* Disabled state */
   .shell-cursor[data-state="disabled"] .shell-cursor__core {
     opacity: 0.35;
     scale: 0.75;
@@ -231,13 +219,11 @@ const { openLabel } = Astro.props;
     scale: 0.75;
   }
 
-  /* Tactile press feedback */
   .shell-cursor.is-down .shell-cursor__core,
   .shell-cursor-trail.is-down .shell-cursor-trail__ring {
     scale: 0.84;
   }
 
-  /* Flat monochrome label pill */
   .shell-cursor-hud__label {
     position: absolute;
     top: 0.95rem;
