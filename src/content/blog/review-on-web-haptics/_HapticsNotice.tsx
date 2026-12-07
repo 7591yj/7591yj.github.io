@@ -21,10 +21,10 @@ function HapticsNoticeView({
 }) {
   return (
     <aside className="haptics-notice" role="note" aria-live="polite">
-      <blockquote>
+      <p>
         This device does not support haptics, so the full experience is not
         there.
-      </blockquote>
+      </p>
       <label className="haptics-notice__toggle">
         <input type="checkbox" checked={soundOn} onChange={onToggle} />
         <span>Play sounds instead</span>

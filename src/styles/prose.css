@@ -13,20 +13,8 @@
   margin-block: 2rem;
 }
 
-.prose > :is(p, ul, ol, blockquote, h4, h5) {
-  max-width: 68ch;
-}
-
 :lang(ja) .prose {
   line-height: 1.9;
-}
-
-:lang(ja) .prose > :is(p, ul, ol, blockquote) {
-  max-width: 40em;
-}
-
-.prose.prose--project > :is(p, ul, ol, blockquote, h4, h5) {
-  max-width: none;
 }
 
 .prose :is(h3, h4, h5) {
@@ -247,15 +235,19 @@ html[data-shell] .prose a:hover {
   color: var(--color-text-primary);
 }
 
+.prose td code {
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+}
+
 .prose td :is(strong, b) {
   font-weight: 600;
 }
 
 .prose blockquote {
   margin: 2rem 0;
-  padding: 1.35rem 1.6rem;
-  border-radius: 0.5rem;
-  background: var(--color-bg-secondary);
+  padding: 0.15rem 0 0.15rem 1.15rem;
+  border-left: 2px solid var(--color-accent);
 }
 
 .prose blockquote p {
@@ -336,7 +328,7 @@ html[data-shell] .prose a:hover {
 
   .prose blockquote {
     margin-block: 1.5rem;
-    padding: 1.1rem 1.15rem;
+    padding: 0.1rem 0 0.1rem 0.9rem;
   }
 
   .prose pre code {
