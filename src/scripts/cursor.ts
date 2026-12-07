@@ -21,7 +21,7 @@ const HEADING = ".prose :is(h3, h4, h5)[id]";
 const BUTTON_TYPES =
   "[type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']";
 const NON_TEXT_INPUT = `input:is(${BUTTON_TYPES})`;
-const CONTROL = `a[href], button, [role='button'], [role='tab'], summary, label[for], select, ${NON_TEXT_INPUT}, ${HEADING}`;
+const CONTROL = `a[href], button, [role='button'], [role='tab'], [role='slider'], summary, label[for], select, ${NON_TEXT_INPUT}, ${HEADING}`;
 const DISABLED = ":disabled, [aria-disabled='true'], [aria-disabled='']";
 const NATIVE_CURSOR = `input:not(${BUTTON_TYPES}), textarea, [contenteditable]:not([contenteditable='false']), iframe`;
 const PROSE_TEXT =
@@ -58,7 +58,8 @@ export function refreshCursor() {
 }
 
 function syncNativeCursor() {
-  const active = usingMouse() && inViewport && x >= 0;
+  const active =
+    usingMouse() && inViewport && x >= 0 && !document.fullscreenElement;
   document.documentElement.classList.toggle("has-cursor", active);
 }
 
@@ -89,7 +90,7 @@ function nameOf(control: Element) {
     control.getAttribute("title");
   if (hint) return hint;
   if (control.matches("a[href]")) return null;
-  if (control.matches(NON_TEXT_INPUT)) return "";
+  if (control.matches(`${NON_TEXT_INPUT}, [role='slider']`)) return "";
   const text = control.textContent?.replace(/\s+/g, " ").trim() ?? "";
   return control.getAttribute("aria-label") ?? (text.length <= 24 ? text : "");
 }
@@ -257,6 +258,15 @@ function listen() {
   window.addEventListener("blur", hide);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) hide();
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement) {
+      set({ state: "hidden" });
+      syncNativeCursor();
+    } else {
+      syncNativeCursor();
+      refreshCursor();
+    }
   });
 
   window.addEventListener("dragstart", (event) => {
