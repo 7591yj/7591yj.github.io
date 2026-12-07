@@ -7,20 +7,23 @@
 
 .haptics-notice {
   display: grid;
-  gap: 0.6rem;
-  margin: 0 0 1.25rem;
-  padding: 1rem 1.1rem;
-  border-radius: 0.5rem;
-  background: var(--color-bg-secondary);
+  gap: 0.65rem;
+  margin: 0 0 1.5rem;
+  padding: 0.15rem 0 0.15rem 1.15rem;
+  border-left: 2px solid var(--color-accent);
 }
 
-.prose .haptics-notice blockquote {
+.prose .haptics-notice p {
   margin: 0;
-  padding: 0;
-  background: none;
   color: var(--color-text-primary);
-  font-size: var(--font-size-base);
-  line-height: 1.5;
+  font-size: var(--font-size-md);
+  line-height: 1.6;
+}
+
+@media (max-width: 719px) {
+  .haptics-notice {
+    padding: 0.1rem 0 0.1rem 0.9rem;
+  }
 }
 
 .haptics-notice__toggle {

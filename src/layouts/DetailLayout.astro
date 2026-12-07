@@ -128,7 +128,7 @@ const {
           </aside>
         )
       }
-      <article class:list={["prose", { "prose--project": section === "work" }]}>
+      <article class="prose">
         <slot />
       </article>
     </section>
@@ -159,10 +159,6 @@ const {
 
   .entry-hero--text {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .entry-hero--text .entry-hero__text {
-    max-width: 60rem;
   }
 
   .entry-hero__text {
