@@ -11,7 +11,7 @@ import { modulePreload } from "./src/integrations/modulePreload.ts";
 import icon from "astro-icon";
 
 export default defineConfig({
-  site: "https://7591yj.com",
+  site: "https://www.7591yj.com",
   image: {
     remotePatterns: [
       {
