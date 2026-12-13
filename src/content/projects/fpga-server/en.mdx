@@ -17,6 +17,62 @@ tags:
   - Web
 ---
 
-### Project Overview
+### Ending the mess of passing FPGA boards between desks
 
-Simple web UI setup for controlling FPGA boards over the network through USB(Vivado Lab).
+A lab I was part of had several FPGA boards physically shared among multiple members. Because USB flashing tied each board to whichever workstation it happened to be plugged into, daily work turned into a constant loop of asking who had a board last, borrowing it across desks, and unplugging cables back and forth.
+
+Plugging every FPGA into one dedicated host eliminated those handoffs. Lab members could pick a target board, upload a `.bit` file from their own browser, and see what was queued ahead of them without leaving their seat, while authenticated access kept the hardware endpoints private.
+
+<ImageGrid columns={2}>
+  <ContentImage
+    src="/images/projects/fpga-server/upload.webp"
+    alt="fpga-server Queue Job page with a Basys 3 target, bitstream file input, and Program Device button"
+    caption="Queue Job form targeting the board selected in the top navigation (sample Basys 3 setup)."
+  />
+  <ContentImage
+    src="/images/projects/fpga-server/status.webp"
+    alt="fpga-server Device Status page with sample Basys 3 device details and two queued jobs"
+    caption="Board details paired with its waiting queue so members see what is ahead of them."
+  />
+</ImageGrid>
+
+### Coordinating exclusive USB access with SQLite locks
+
+Once a board is reachable over the network, accepting an upload is the easy part. The real problem is exclusive hardware access: exposing a shared board fails the moment two uploads target the same USB device at once.
+
+The upload API writes each `.bit` submission as a queued row in SQLite with the target board and file path. A background worker polls for jobs whose board is free, claims that board inside a SQLite transaction, and invokes Vivado Lab in batch mode with a Tcl script addressed to the board's USB serial number. When Vivado exits, the worker stores the result and releases the lock. Jobs targeting the same board run strictly in order; jobs for different boards flash in parallel up to the worker's process limit.
+
+<FlowStrip
+  steps={[
+    {
+      title: "Upload API",
+      detail: "Choose a target board and submit a .bit file over HTTP.",
+    },
+    {
+      title: "SQLite job table",
+      detail:
+        "Persist job metadata and lock the target board atomically per run.",
+    },
+    {
+      title: "Vivado Lab worker",
+      detail:
+        "Run a batch Tcl script addressed to the board's USB serial number.",
+    },
+    {
+      title: "Status & logs",
+      detail: "Save final status and Vivado logs for browser debugging.",
+    },
+  ]}
+/>
+
+### Debugging failed flashes without SSH
+
+Each job moves through `queued`, `running`, `finished`, `cancelled`, or `error`, with cancellation controls exposed directly in the UI and API. Saving Vivado's output alongside every job record meant a failed flash left concrete diagnostics in the browser instead of forcing someone to SSH into the host sitting next to the boards.
+
+<ContentImage
+  src="/images/projects/fpga-server/jobs.webp"
+  alt="fpga-server Jobs page with sample running, queued, finished, cancelled, and error states"
+  caption="Job history across states, with per-job inspection and cancellation controls."
+/>
+
+[Open fpga-server](https://fpga-server.7591yj.com).
