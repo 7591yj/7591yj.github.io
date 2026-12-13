@@ -1,0 +1,73 @@
+---
+import { criteria, bizLenzDemoCopy, type Locale } from "./bizLenzDemo";
+import "./bizLenzDemo.css";
+interface Props {
+  locale?: Locale;
+}
+const { locale = "en" } = Astro.props;
+const ja = locale === "ja";
+const copy = bizLenzDemoCopy(locale);
+---
+
+<figure
+  class="bizlenz-demo"
+  data-bizlenz-demo
+  data-locale={locale}
+  aria-label={copy.title}
+>
+  <div class="bizlenz-demo__frame">
+    <div class="bizlenz-demo__header"><p>{copy.title}</p></div>
+    <div
+      class="bizlenz-demo__choices"
+      role="group"
+      aria-label={ja ? "評価基準" : "Evaluation criterion"}
+    >
+      {
+        criteria[locale].map((entry, index) => (
+          <button type="button" data-choice={index} aria-pressed={index === 0}>
+            {entry.name}
+          </button>
+        ))
+      }
+    </div>
+    <div class="bizlenz-demo__panes">
+      <div class="bizlenz-demo__pane">
+        <p class="bizlenz-demo__label">
+          {ja ? "事業計画の抜粋" : "Proposal excerpt"}
+        </p>
+        <p class="bizlenz-demo__excerpt">
+          {
+            criteria[locale].map((entry, index) => (
+              <span data-evidence>
+                {index === 0 ? (
+                  <mark>{entry.evidence} </mark>
+                ) : (
+                  <span>{entry.evidence} </span>
+                )}
+              </span>
+            ))
+          }
+        </p>
+      </div>
+      <div class="bizlenz-demo__pane" aria-live="polite" aria-atomic="true">
+        <p class="bizlenz-demo__label">
+          {ja ? "確認する問い" : "Question"}
+        </p>
+        <p class="bizlenz-demo__question" data-question>
+          {criteria[locale][0].question}
+        </p>
+        <p data-finding>{criteria[locale][0].finding}</p>
+        <p class="bizlenz-demo__label">
+          {ja ? "次の修正" : "Next revision"}
+        </p>
+        <p data-revision>{criteria[locale][0].revision}</p>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<script>
+  import { initBizLenzDemos } from "./bizLenzDemo";
+  initBizLenzDemos();
+  document.addEventListener("astro:page-load", initBizLenzDemos);
+</script>
