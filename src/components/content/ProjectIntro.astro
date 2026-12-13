@@ -17,27 +17,39 @@ const { lead, intro } = Astro.props;
 }
 
 <style>
-  .project-intro {
-    margin-bottom: clamp(3rem, 6vw, 5rem);
+  :global(.prose) .project-intro {
+    margin: 0 0 clamp(2rem, 4vw, 3rem);
   }
 
   .project-intro > .project-intro__lead {
     max-width: none;
-    margin: 0 0 1.75rem;
-    color: var(--color-accent);
-    font: 600 clamp(1.875rem, 3vw, 2.5rem) / 1.18 var(--font-display);
+    margin: 0 0 1.25rem;
+    color: var(--color-text-primary);
+    font: 600 clamp(1.625rem, 2.5vw, 2.25rem) / 1.2 var(--font-display);
     letter-spacing: -0.025em;
-    text-wrap: balance;
+    text-wrap: pretty;
     white-space: pre-line;
+  }
+
+  .project-intro > .project-intro__lead:last-child {
+    margin-bottom: 0;
   }
 
   .project-intro > .project-intro__context {
     max-width: none;
     margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-lg);
+    line-height: 1.7;
   }
 
-  :lang(ja) .project-intro__lead {
+  :lang(ja) .project-intro > .project-intro__lead {
     letter-spacing: 0;
+    line-height: 1.38;
     word-break: auto-phrase;
+  }
+
+  :lang(ja) .project-intro > .project-intro__context {
+    line-height: 1.9;
   }
 </style>

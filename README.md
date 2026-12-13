@@ -19,12 +19,14 @@ pnpm new:project my-project "My project"
 
 Creates `src/content/projects/my-project/en.mdx`. The title defaults to the slug.
 
-Optional `lead` and `intro` fields create opening; a large accent-colored
-sentence about the project's main benefit, followed by a context paragraph.
+Frontmatter supports optional `lead`, `intro`, and `role` fields. Inside
+MDX, `ColumnList`, `FlowStrip`, `KeyPoints`, `MediaSplit`, `ContentImage`,
+and `ImageGrid` are available without imports.
 
-Add `ja.mdx` and other languages beside `en.mdx` with only localized `title`, `subtitle`,
-and optional `lead` and `intro` in its frontmatter, followed by the translated body. Shared
-metadata comes from `en.mdx`; a project appears in Japanese once that file exists.
+Add `ja.mdx` and other languages beside `en.mdx` with only localized `title`,
+`subtitle`, and optional `lead`, `intro`, and `role` in its frontmatter,
+followed by the translated body. Shared metadata comes from `en.mdx`; a project
+appears in Japanese once that file exists.
 
 ## Development
 

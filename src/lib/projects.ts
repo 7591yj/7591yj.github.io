@@ -29,6 +29,6 @@ export function sortProjects(entries: ProjectEntry[]): ProjectEntry[] {
     (a, b) =>
       Number(!!b.data.current) - Number(!!a.data.current) ||
       b.data.year - a.data.year ||
-      Number(!!b.data.images?.length) - Number(!!a.data.images?.length),
+      Number(!!b.data.thumbnail) - Number(!!a.data.thumbnail),
   );
 }

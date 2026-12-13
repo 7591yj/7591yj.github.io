@@ -25,7 +25,6 @@ const en = {
   "shell.backWriting": "All writing",
   "work.title": "Selected work",
   "work.nowBuilding": "Now building",
-  "work.project": "Project",
   "work.count": "{count} projects",
   "work.view": "View",
   "work.viewField": "Field view",
@@ -42,11 +41,11 @@ const en = {
   "meta.date": "Date",
   "meta.year": "Year",
   "meta.status": "Status",
+  "meta.role": "Role",
   "meta.link": "Link",
   "meta.links": "Links",
   "meta.tags": "Tags",
   "meta.readTime": "Read time",
-  "meta.stack": "Stack",
   "status.released": "Released",
   "status.inDevelopment": "In development",
   "status.planned": "Planned",
@@ -62,7 +61,6 @@ const ja: Partial<Record<UiKey, string>> = {
   "shell.theme": "テーマを切り替え",
   "site.description":
     "7591yjのポートフォリオとブログ - ソフトウェア開発、デザイン、リサーチ",
-  "work.project": "プロジェクト",
   "work.view": "表示",
   "work.viewField": "フィールド表示",
   "work.viewIndex": "一覧表示",
@@ -72,10 +70,10 @@ const ja: Partial<Record<UiKey, string>> = {
   "meta.date": "日付",
   "meta.year": "年",
   "meta.status": "ステータス",
+  "meta.role": "担当",
   "meta.link": "リンク",
   "meta.links": "リンク",
   "meta.tags": "タグ",
-  "meta.stack": "技術",
 };
 
 export function detectLocale(pathname: string): Locale {
