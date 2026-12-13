@@ -5,7 +5,6 @@ import FlowStrip from "./FlowStrip.astro";
 import ImageGrid from "./ImageGrid.astro";
 import KeyPoints from "./KeyPoints.astro";
 import MediaSplit from "./MediaSplit.astro";
-import ProjectSummary from "./ProjectSummary.astro";
 import TerminalBlock from "./TerminalBlock.astro";
 import ImageContainer from "../ui/ImageContainer.astro";
 
@@ -20,6 +19,5 @@ export const mdxComponents = {
   ImageGrid,
   KeyPoints,
   MediaSplit,
-  ProjectSummary,
   TerminalBlock,
 };

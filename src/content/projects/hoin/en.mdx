@@ -20,100 +20,88 @@ tags:
 
 import HoinPackageDemo from "@/components/content/HoinPackageDemo/HoinPackageDemo.astro";
 
-<ProjectSummary
-  groups={[
+### Swap models and folder trees without rebuilding the app
+
+Sorting a large image collection by hand breaks down fast, yet most character classifiers hard-code class lists and folder paths straight into a one-off script, and move files immediately before you can catch bad guesses. Every collection has its own cast and its own folder convention: one person wants flat `character_key/` directories, another wants nested group folders with Japanese names.
+
+Instead of baking labels into the app, every classifier in hoin ships as a standalone package folder containing an `.onnx` file and a `hoin-model.json` manifest. The manifest maps each output index to a character, a destination path, and optional translated paths (falling back to the pack's primary language when a translation is missing). Add a pack through the desktop model library or point the CLI to it with `--model-dir`.
+
+Switch the manifest layout or folder language below. The model weights and predictions stay identical while the routing plan changes on the spot.
+
+<HoinPackageDemo caption="Four demo portraits routed by two different manifests against the exact same model outputs." />
+
+Because each model repo owns its own training pipeline, ONNX export, and manifest, switching casts or reorganizing folder trees only means dropping in another package folder.
+
+<ContentImage
+  src="/images/projects/hoin/localized.webp"
+  alt="Hoin desktop review board showing Japanese folder names and destination paths for Yukihana Lamy and Amane Kanata"
+  caption="Choosing Japanese folder names in the model library updates the destinations on the review board."
+/>
+
+### Preview every move before touching a file
+
+Both the desktop app and CLI run loaded model packs locally on your machine with a configurable confidence threshold. The desktop app groups images by proposed destination and sets uncertain matches aside under Needs review so you can inspect guesses, pick another folder, or leave an image in place. In the CLI, `--dry-run` prints the same plan before anything moves.
+
+<FlowStrip
+  steps={[
     {
-      label: "Problem",
-      items: [
-        "Sorting images by character means picking a folder for every file by hand.",
-        "Lookalike characters get misfiled, by people and by classifiers.",
-        "Tools that move files right after classifying leave the mistakes to find later.",
-      ],
+      title: "Load any package",
+      detail:
+        "Choose a pack in the desktop model library or pass --model-dir to the CLI.",
     },
     {
-      label: "What I built",
-      items: [
-        "A preview step that shows every proposed move before any file changes, in the browser and as a CLI dry run.",
-        "A confidence threshold that keeps weak guesses out of the move plan.",
-        "A model-package format, so new classifiers ship without a new app release.",
-      ],
+      title: "ONNX Runtime",
+      detail:
+        "Score images locally and flag low-confidence suggestions for review.",
     },
     {
-      label: "Result",
-      items: [
-        "A Rust CLI and a local web UI. Images never leave the user's machine.",
-        "One click reverts the last batch of moves.",
-        "The CLI reports every run as JSON that other tools can read.",
-      ],
+      title: "Inspect move plan",
+      detail: "Review thumbnails per folder in the UI, or run CLI dry-run.",
+    },
+    {
+      title: "Apply or revert",
+      detail:
+        "Move the reviewed files and undo the batch from History if needed.",
     },
   ]}
 />
 
-### Review step is needed
+At a 30% review threshold, the `holo-hoin` demo pack proposed moves for four of six portraits. Korone and Su went to Needs review and stayed in the source folder.
 
-Sorting an image collection by character means picking a folder for every file. It gets repetitive fast, and characters who look alike end up in the wrong place.
+<ImageGrid columns={2}>
+  <ContentImage
+    src="/images/projects/hoin/browse.webp"
+    alt="Quick Look showing Amane Kanata's portrait, the proposed folder, and confidence scores for three suggestions"
+    caption="Quick Look shows the full portrait, its destination, and the model's top three suggestions."
+  />
+  <ContentImage
+    src="/images/projects/hoin/preview.webp"
+    alt="Hoin review board listing four destinations and two portraits under Needs review, with a Sort 4 images button"
+    caption="The review board queues four moves and sets two portraits aside for review."
+  />
+</ImageGrid>
 
-A classifier can suggest the folder, but it trips over the same lookalikes a person does. If the tool moves files the moment it classifies them, the mistakes surface later, one file at a time. I wanted a step between the guess and the move.
+### One-click undo in the UI, JSON logs in the CLI
 
-<ContentImage
-  src="/images/projects/hoin/browse.webp"
-  alt="hoin displaying six unsorted character portraits with the holo-hoin model selected"
-  caption="Six unsorted portraits, with the holo-hoin model and a target folder selected."
-/>
-
-### Preview before moving files
-
-Classification in hoin moves nothing on its own. The browser shows each proposed folder with the thumbnails that would go into it, and the user picks which moves to apply. The CLI has the same step as a dry run.
-
-A minimum confidence setting drops weak predictions from the plan. With the threshold at 0.3, four of the six demo portraits made it in. Korone and Su stayed where they were, left for manual sorting.
-
-<ContentImage
-  src="/images/projects/hoin/preview.webp"
-  alt="hoin showing four proposed character folders, confidence scores, selected portraits, and the Apply selected button"
-  caption="The move plan. Each folder expands to show its files and confidence scores. Nothing has moved yet."
-/>
-
-### Model packages instead of hard-coded classes
-
-Every classifier has its own characters and folder names. I didn't want those baked into the app, so I designed a model-package format.
-
-A package is a folder with the ONNX file and a `hoin-model.json`. For each output index, the manifest gives a class key and the folder that class routes to, with an optional Japanese path. Switch the manifest below and watch the plan change. The model and its predictions stay the same.
-
-<HoinPackageDemo caption="The four portraits from the demo collection, routed by two manifests for the same model." />
-
-hoin reads the manifest when a model is selected. If a class has no `ja` path, the English one is used. A new classifier, or a new folder layout for an old one, is a new package. The app stays the same.
-
-<ContentImage
-  src="/images/projects/hoin/localized.webp"
-  alt="hoin previewing Japanese destination folder names with the Japanese character names option enabled"
-  caption="The same model with Japanese folder names turned on. The preview shows the new names before anything moves."
-/>
-
-### Undoing the last batch
-
-Applying the plan moves the four files. If the result looks wrong, Revert last puts every file back, so nobody has to retrace the moves by hand.
+Use **Undo sort** after a batch, or open **History** to undo it later. Hoin puts the moved files back in their original folders.
 
 <ImageGrid columns={2}>
   <ContentImage
     src="/images/projects/hoin/result.webp"
-    alt="hoin reporting four applied file moves and showing the Revert last button"
-    caption="Applied. Four files moved, two left in place."
+    alt="Hoin confirming that four images moved into four folders and offering an Undo sort button"
+    caption="Hoin moved four images into four folders and left two in place."
   />
   <ContentImage
     src="/images/projects/hoin/revert.webp"
-    alt="hoin showing the original six portraits again and confirming Reverted 4 files in the status bar"
-    caption="Reverted. All four files are back where they started."
+    alt="Hoin History showing the four-image sort marked Undone"
+    caption="History marks the batch Undone after Hoin restores all four files."
   />
 </ImageGrid>
 
-The CLI reports moved, skipped, and failed files as JSON. Each run leaves a record, and other scripts can read it.
+Pass `--json` to the CLI to get structured results for shell scripts, including moved, skipped, and failed files.
 
-### What shipped
-
-hoin was built with [Midori](https://github.com/faransansj).
-
-Rust and ONNX Runtime handle classification and file operations. TypeScript and Bun run the local web UI and its API.
+Built with [Midori](https://github.com/faransansj).
 
 [Explore hoin on GitHub](https://github.com/hoinworks/).
 
-_Screenshots captured from hoin v0.1.3 with the holo-hoin model. Demo portraits: © COVER Corp., from the [official hololive talent profiles](https://hololive.hololivepro.com/en/talents/)._
+_Captured on macOS with the desktop app and a local holo-hoin demo pack. Portraits are © COVER Corp. and come from the [official hololive talent profiles](https://hololive.hololivepro.com/en/talents/)._

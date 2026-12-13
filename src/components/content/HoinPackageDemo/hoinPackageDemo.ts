@@ -77,7 +77,11 @@ const num = (value: number) => `<span class="hpd-num">${value}</span>`;
 const line = (indent: number, html: string, state = "") =>
   `<span class="hpd-line${state ? ` is-${state}` : ""}">${"  ".repeat(indent)}${html}</span>`;
 
-export function renderManifest(layout: Layout, locale: Locale): string {
+export function renderManifest(
+  layout: Layout,
+  locale: Locale,
+  uiLocale: Locale = "en",
+): string {
   const lines = [
     line(0, "{"),
     line(1, `${prop("name")}: ${str("holo-hoin")},`),
@@ -110,7 +114,10 @@ export function renderManifest(layout: Layout, locale: Locale): string {
   });
 
   lines.push(
-    line(2, `<span class="hpd-more">… 60 more classes</span>`),
+    line(
+      2,
+      `<span class="hpd-more">${uiLocale === "ja" ? "… ほか60クラス" : "… 60 more classes"}</span>`,
+    ),
     line(1, "]"),
     line(0, "}"),
   );
@@ -118,7 +125,11 @@ export function renderManifest(layout: Layout, locale: Locale): string {
   return lines.join("");
 }
 
-export function renderPlan(layout: Layout, locale: Locale): string {
+export function renderPlan(
+  layout: Layout,
+  locale: Locale,
+  uiLocale: Locale = "en",
+): string {
   return classes
     .map(({ file, confidence, paths }) => {
       const { en, ja } = paths[layout];
@@ -129,7 +140,7 @@ export function renderPlan(layout: Layout, locale: Locale): string {
   <span class="hpd-move__file">${file}<span class="hpd-move__score">${Math.round(confidence * 100)}%</span></span>
   <span class="hpd-move__dest">${escape(folder)}/</span>${
     fellBack
-      ? `<span class="hpd-move__note">No <code>ja</code> path, so the <code>en</code> one is used</span>`
+      ? `<span class="hpd-move__note">${uiLocale === "ja" ? "<code>ja</code> のパスがないため、<code>en</code> のパスを使用" : "No <code>ja</code> path, so the <code>en</code> one is used"}</span>`
       : ""
   }
 </li>`;
@@ -153,8 +164,10 @@ export function initHoinPackageDemos() {
       const update = () => {
         const layout = root.dataset.layout as Layout;
         const locale = root.dataset.locale as Locale;
-        if (manifest) manifest.innerHTML = renderManifest(layout, locale);
-        if (plan) plan.innerHTML = renderPlan(layout, locale);
+        const uiLocale = (root.dataset.uiLocale ?? "en") as Locale;
+        if (manifest)
+          manifest.innerHTML = renderManifest(layout, locale, uiLocale);
+        if (plan) plan.innerHTML = renderPlan(layout, locale, uiLocale);
         buttons.forEach((button) => {
           const { option, value } = button.dataset;
           button.setAttribute(
