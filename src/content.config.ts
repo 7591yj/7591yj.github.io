@@ -18,6 +18,7 @@ const projectSchema = ({ image }: SchemaContext) =>
     subtitle: z.string(),
     lead: z.string().optional(),
     intro: z.string().optional(),
+    role: z.string().optional(),
     year: z.number(),
     status: z.enum([
       "released",
@@ -28,9 +29,8 @@ const projectSchema = ({ image }: SchemaContext) =>
       "archived",
     ]),
     current: z.boolean().optional(),
-    tech: z.array(z.string()).default([]),
+    tags: z.array(z.string()).default([]),
     thumbnail: image().optional(),
-    images: z.array(z.string()).optional(),
     link: z.string().optional(),
     links: z
       .array(z.object({ label: z.string().optional(), href: z.url() }))
@@ -47,6 +47,7 @@ const projectTranslationSchema = z.strictObject({
   subtitle: z.string(),
   lead: z.string().optional(),
   intro: z.string().optional(),
+  role: z.string().optional(),
 });
 
 function source(section: string) {

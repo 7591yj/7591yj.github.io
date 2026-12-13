@@ -16,9 +16,6 @@ interface Props {
 const { locale } = Astro.props;
 const t = useTranslations(locale);
 
-const tools = (tech: string[]) =>
-  tech.filter((name) => name[0] !== name[0].toLowerCase()).slice(0, 3);
-
 const plate = async (src: ImageMetadata | string) => {
   const card = await getImage({
     src,
@@ -37,7 +34,7 @@ const plate = async (src: ImageMetadata | string) => {
 
 const items: FieldItem[] = await Promise.all(
   sortProjects(await getProjects(locale)).map(async ({ slug, url, data }) => {
-    const image = data.thumbnail ?? data.images?.[0];
+    const image = data.thumbnail;
     return {
       id: `project-${slug}`,
       title: data.title,
@@ -45,7 +42,7 @@ const items: FieldItem[] = await Promise.all(
       year: yearLabel(data),
       status: statusLabel(t, data.status),
       current: data.current,
-      tags: tools(data.tech),
+      tags: data.tags.slice(0, 3),
       href: url,
       image: image ? await plate(image) : undefined,
     };

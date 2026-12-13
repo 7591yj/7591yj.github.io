@@ -21,12 +21,12 @@ const {
   subtitle,
   year,
   status,
+  role,
   link,
   links = [],
   current,
-  tech,
+  tags,
   thumbnail,
-  images,
 } = entry.data;
 const { locale, slug } = entry;
 const lead = "lead" in entry.source.data ? entry.source.data.lead : undefined;
@@ -47,7 +47,6 @@ const alternates = Object.fromEntries(
   ),
 );
 
-const tools = tech.filter((name) => name[0] !== name[0].toLowerCase());
 const projectLinks = [
   ...(link ? [{ label: projectLinkLabel(link), href: link }] : []),
   ...links.map(({ label, href }) => ({
@@ -59,6 +58,7 @@ const years = yearLabel({ year, current });
 const meta: MetaItem[] = [
   { label: t("meta.year"), value: years },
   { label: t("meta.status"), value: statusLabel(t, status) },
+  ...(role ? [{ label: t("meta.role"), value: role }] : []),
   ...(projectLinks.length > 0
     ? [
         {
@@ -74,13 +74,12 @@ const meta: MetaItem[] = [
   title={`${SITE_NAME} | ${title}`}
   description={subtitle}
   section="work"
-  kicker={[t(current ? "work.nowBuilding" : "work.project"), years]}
   headingTitle={title}
   subtitle={subtitle}
-  image={thumbnail ?? images?.[0]}
+  image={thumbnail}
   meta={meta}
-  tags={tools}
-  tagsLabel={t("meta.stack")}
+  tags={tags}
+  tagsLabel={t("meta.tags")}
   alternates={alternates}
   backLinkHref={getRelativeLocaleUrl(locale, "/")}
   backLinkLabel={t("shell.backWork")}

@@ -246,7 +246,7 @@ function initField(root: HTMLElement) {
   }
 
   window.addEventListener("storage", (event) => {
-    if (probe && event.key?.startsWith("hero:")) dropProbe();
+    if (probe && event.key?.startsWith("hero:v7:")) dropProbe();
   });
 
   const settled = () => !leaving && !swapping;
@@ -740,8 +740,11 @@ function initField(root: HTMLElement) {
     if (!spots) {
       const plate = plateTarget(layer);
       const gutter = clamp(vw * 0.03, 16, 40);
+      const gap = clamp(vw * 0.05, 32, 80);
       const titleFont = clamp(vw * 0.054, 36, 80);
       const subFont = clamp(vw * 0.016, 18, 22);
+      const subWidth =
+        vw >= 860 ? (vw - gutter * 2 - gap) * (1.25 / 2.25) : vw - gutter * 2;
       const lines = (el: HTMLElement) =>
         Math.max(
           1,
@@ -755,29 +758,38 @@ function initField(root: HTMLElement) {
       let titleY: number;
       if (vw >= 860) {
         const bottom = plate.y + plate.size / 2;
-        titleY = bottom - 140 - 24 - subH - 24 - titleH;
+        titleY = bottom - 163 - 20 - subH - 20 - titleH;
       } else {
-        titleY = plate.y + plate.size / 2 + 32 + 38;
+        titleY = plate.y + plate.size / 2 + 32;
       }
       spots = {
         title: { x: gutter, y: titleY, width: 0, font: titleFont },
-        sub: { x: gutter, y: titleY + titleH + 24, width: 0, font: subFont },
+        sub: {
+          x: gutter,
+          y: titleY + titleH + 20,
+          width: subWidth,
+          font: subFont,
+        },
       };
     }
-    const flight = (el: HTMLElement, to: HeroSpot) => {
+    const flight = (el: HTMLElement, to: HeroSpot, widen = false) => {
       const r = el.getBoundingClientRect();
       const font = parseFloat(getComputedStyle(el).fontSize);
-      return [
-        el,
-        {
-          x: to.x - r.left,
-          y: to.y - r.top,
-          scale: to.font / font,
-          transformOrigin: "0 0",
-        },
-      ] as const;
+      const scale = to.font / font;
+      const vars: gsap.TweenVars = {
+        x: to.x - r.left,
+        y: to.y - r.top,
+        scale,
+        transformOrigin: "0 0",
+      };
+      if (widen && to.width > 0) {
+        el.style.maxWidth = "none";
+        el.style.width = `${r.width}px`;
+        vars.width = to.width / scale;
+      }
+      return [el, vars] as const;
     };
-    return [flight(title, spots.title), flight(summary, spots.sub)];
+    return [flight(title, spots.title), flight(summary, spots.sub, true)];
   }
 
   function plateTarget(layer: HTMLAnchorElement) {
@@ -1189,7 +1201,7 @@ interface HeroSpots {
 }
 
 function heroKey(layer: HTMLAnchorElement) {
-  return `hero:${new URL(layer.href).pathname}:${innerWidth}x${innerHeight}`;
+  return `hero:v7:${new URL(layer.href).pathname}:${innerWidth}x${innerHeight}`;
 }
 
 function readSpots(layer: HTMLAnchorElement): HeroSpots | null {

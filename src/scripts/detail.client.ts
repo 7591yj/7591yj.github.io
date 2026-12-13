@@ -102,7 +102,7 @@ function recordHeroSpots() {
   void document.fonts.ready.then(() => {
     try {
       localStorage.setItem(
-        `hero:${location.pathname}:${window.innerWidth}x${window.innerHeight}`,
+        `hero:v7:${location.pathname}:${window.innerWidth}x${window.innerHeight}`,
         JSON.stringify({
           title: spot(title),
           sub: spot(sub),
