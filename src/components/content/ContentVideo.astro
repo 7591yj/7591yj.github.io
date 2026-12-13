@@ -1,0 +1,716 @@
+---
+interface Props {
+  src: string;
+  poster?: string;
+  captions?: string;
+  captionsLang?: string;
+  captionsLabel?: string;
+  caption?: string;
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
+}
+
+const {
+  src,
+  poster,
+  captions,
+  captionsLang = "en",
+  captionsLabel = "English",
+  caption,
+  size = "xl",
+} = Astro.props;
+
+const ja = Astro.currentLocale === "ja";
+const labels = ja
+  ? {
+      play: "再生",
+      pause: "一時停止",
+      mute: "ミュート",
+      unmute: "ミュート解除",
+      volume: "音量",
+      captions: "字幕の切り替え",
+      fullscreen: "全画面表示",
+      exitFullscreen: "全画面を終了",
+      seek: "再生位置",
+    }
+  : {
+      play: "Play",
+      pause: "Pause",
+      mute: "Mute",
+      unmute: "Unmute",
+      volume: "Volume",
+      captions: "Toggle captions",
+      fullscreen: "Fullscreen",
+      exitFullscreen: "Exit fullscreen",
+      seek: "Seek video",
+    };
+
+const sizeMap: Record<string, string> = {
+  xs: "320px",
+  sm: "480px",
+  md: "640px",
+  lg: "800px",
+  xl: "100%",
+};
+---
+
+<figure
+  class={`cv cv--${size}`}
+  style={`max-width: ${sizeMap[size]}`}
+  data-content-video
+  data-label-play={labels.play}
+  data-label-pause={labels.pause}
+  data-label-mute={labels.mute}
+  data-label-unmute={labels.unmute}
+  data-label-fullscreen={labels.fullscreen}
+  data-label-exit-fullscreen={labels.exitFullscreen}
+>
+  <div class="cv__frame" data-cv-frame tabindex="0">
+    <div class="cv__stage" data-cv-stage>
+      <video
+        class="cv__player"
+        data-cv-video
+        controls
+        playsinline
+        preload="metadata"
+        poster={poster}
+      >
+        <source src={src} type="video/mp4" />
+        {
+          captions && (
+            <track
+              kind="captions"
+              src={captions}
+              srclang={captionsLang}
+              label={captionsLabel}
+            />
+          )
+        }
+      </video>
+
+      <div class="cv__overlay" aria-hidden="true">
+        <span class="cv__play-badge">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4.5 2.75 13 8l-8.5 5.25V2.75Z"></path>
+          </svg>
+        </span>
+      </div>
+
+      {
+        captions && (
+          <p
+            class="cv__cue surface-inverse"
+            data-cv-cue
+            aria-live="polite"
+            aria-atomic="true"
+            hidden
+          />
+        )
+      }
+    </div>
+
+    <div class="cv__controls" data-cv-controls>
+      <div
+        class="cv__scrub"
+        data-cv-scrub
+        role="slider"
+        tabindex="0"
+        aria-label={labels.seek}
+        aria-valuemin="0"
+        aria-valuemax="0"
+        aria-valuenow="0"
+      >
+        <span class="cv__track">
+          <span class="cv__buffered"></span>
+          <span class="cv__progress"></span>
+        </span>
+      </div>
+
+      <div class="cv__bar">
+        <div class="cv__group">
+          <button
+            type="button"
+            class="cv__btn cv__btn--play"
+            data-cv-play
+            aria-label={labels.play}
+            aria-pressed="false"
+          >
+            <svg class="cv__icon-play" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4.5 2.75 13 8l-8.5 5.25V2.75Z"></path>
+            </svg>
+            <svg class="cv__icon-pause" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 3h2.75v10H4V3Zm5.25 0H12v10H9.25V3Z"></path>
+            </svg>
+          </button>
+
+          <div class="cv__volume" data-cv-volume>
+            <button
+              type="button"
+              class="cv__vol-btn"
+              data-cv-mute
+              aria-label={labels.mute}
+              aria-pressed="false"
+            >
+              <svg class="cv__icon-vol" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M2.5 6h2.75L8.5 3.25v9.5L5.25 10H2.5V6Zm8.25-.4a3.5 3.5 0 0 1 0 4.8l-.9-.9a2.25 2.25 0 0 0 0-3l.9-.9Zm1.85-1.85a6 6 0 0 1 0 8.5l-.9-.9a4.75 4.75 0 0 0 0-6.7l.9-.9Z"
+                ></path>
+              </svg>
+              <svg
+                class="cv__icon-muted"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2.5 6h2.75L8.5 3.25v9.5L5.25 10H2.5V6Zm8.15.65 1.35 1.35 1.35-1.35.9.9L12.9 8.9l1.35 1.35-.9.9L12 9.8l-1.35 1.35-.9-.9L11.1 8.9 9.75 7.55l.9-.9Z"
+                ></path>
+              </svg>
+            </button>
+            <div class="cv__vol-reveal">
+              <div
+                class="cv__vol-slider"
+                data-cv-vol-slider
+                role="slider"
+                tabindex="0"
+                aria-label={labels.volume}
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="100"
+              >
+                <span class="cv__vol-track">
+                  <span class="cv__vol-fill"></span>
+                  <span class="cv__vol-thumb"></span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <span class="cv__time" data-cv-time>00:00 / 00:00</span>
+        </div>
+
+        <div class="cv__group">
+          {
+            captions && (
+              <button
+                type="button"
+                class="cv__btn cv__btn--text"
+                data-cv-cc
+                aria-label={labels.captions}
+                aria-pressed="true"
+              >
+                CC
+              </button>
+            )
+          }
+
+          <button
+            type="button"
+            class="cv__btn"
+            data-cv-fs
+            aria-label={labels.fullscreen}
+            aria-pressed="false"
+          >
+            <svg
+              class="cv__icon-fs-enter"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.5 6.25V2.5h3.75V4H4v2.25H2.5Zm7.25-3.75h3.75v3.75H12V4H9.75V2.5ZM4 9.75V12h2.25v1.5H2.5V9.75H4Zm8 0h1.5v3.75H9.75V12H12V9.75Z"
+              ></path>
+            </svg>
+            <svg
+              class="cv__icon-fs-exit"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M6.25 2.5v3.75H2.5v-1.5h2.25V2.5h1.5Zm3.5 0h1.5v2.25h2.25v1.5H9.75V2.5ZM2.5 9.75h3.75v3.75h-1.5v-2.25H2.5v-1.5Zm7.25 0h3.75v1.5h-2.25v2.25h-1.5V9.75Z"
+              ></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {caption && <figcaption class="cv__caption">{caption}</figcaption>}
+</figure>
+
+<script>
+  import { initContentVideos } from "./contentVideo";
+  initContentVideos();
+  document.addEventListener("astro:page-load", initContentVideos);
+</script>
+
+<style>
+  .cv {
+    margin: 2rem auto;
+  }
+
+  .cv__frame {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+  }
+
+  .cv__frame:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .cv__stage {
+    position: relative;
+    background: var(--color-bg-secondary);
+    cursor: pointer;
+  }
+
+  .cv__player {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .cv__overlay {
+    display: none;
+  }
+
+  .cv--enhanced .cv__overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--color-bg-primary) 16%, transparent);
+    opacity: 1;
+    transition: opacity var(--duration-fast) var(--ease-out-quart);
+    pointer-events: none;
+  }
+
+  .cv--enhanced.is-playing .cv__overlay {
+    opacity: 0;
+  }
+
+  .cv__play-badge {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 999px;
+    background: var(--color-ink);
+    color: var(--color-on-ink);
+    box-shadow: var(--shadow-popover);
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .cv__stage:hover .cv__play-badge {
+    transform: scale(1.06);
+  }
+
+  .cv__play-badge svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-left: 0.125rem;
+    fill: currentColor;
+  }
+
+  :global(.prose) .cv__cue {
+    position: absolute;
+    bottom: 0.875rem;
+    left: 0.875rem;
+    max-width: min(32rem, calc(100% - 1.75rem));
+    margin: 0;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, var(--color-bg-primary) 90%, transparent);
+    color: var(--color-text-primary);
+    font-family: var(--font-display);
+    font-size: var(--font-size-sm);
+    line-height: 1.4;
+    white-space: pre-line;
+    pointer-events: none;
+    transition: bottom var(--duration-fast) var(--ease-out-quart);
+  }
+
+  .cv__controls {
+    display: none;
+  }
+
+  .cv--enhanced .cv__controls {
+    display: block;
+    background: var(--color-surface);
+  }
+
+  .cv__scrub {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    height: 1rem;
+    margin-top: -0.5rem;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .cv__scrub:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  .cv__track {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 2px;
+    background: var(--color-border);
+    transition: height var(--duration-fast) var(--ease-out-quart);
+  }
+
+  .cv__scrub:hover .cv__track,
+  .cv__scrub.is-scrubbing .cv__track {
+    height: 4px;
+  }
+
+  .cv__buffered,
+  .cv__progress {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: block;
+  }
+
+  .cv__buffered {
+    width: var(--cv-buffered, 0%);
+    background: var(--color-border-hover);
+  }
+
+  .cv__progress {
+    width: var(--cv-progress, 0%);
+    background: var(--color-accent);
+  }
+
+  .cv__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.375rem 0.875rem 0.625rem;
+  }
+
+  .cv__group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .cv__btn {
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: var(--label);
+    cursor: pointer;
+    transition:
+      background-color var(--duration-fast),
+      border-color var(--duration-fast),
+      color var(--duration-fast);
+  }
+
+  .cv__btn--text {
+    padding: 0 0.65rem;
+  }
+
+  .cv__btn:hover {
+    border-color: var(--color-border-hover);
+    color: var(--color-text-primary);
+  }
+
+  .cv__btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .cv__btn--text[aria-pressed="true"] {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-on-ink);
+  }
+
+  .cv__btn svg,
+  .cv__vol-btn svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+  }
+
+  .cv__volume {
+    display: flex;
+    align-items: center;
+    height: 2.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    transition:
+      background-color var(--duration-fast),
+      border-color var(--duration-fast);
+  }
+
+  .cv__volume:hover,
+  .cv__volume:focus-within,
+  .cv__volume.is-adjusting {
+    border-color: var(--color-border-hover);
+    background: var(--color-bg-secondary);
+  }
+
+  .cv__vol-btn {
+    display: inline-grid;
+    place-items: center;
+    width: calc(2.25rem - 2px);
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: color var(--duration-fast);
+  }
+
+  .cv__vol-btn:hover {
+    color: var(--color-text-primary);
+  }
+
+  .cv__vol-btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .cv__vol-reveal {
+    display: flex;
+    align-items: center;
+    width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition:
+      width var(--duration-normal) var(--ease-out-expo),
+      opacity var(--duration-fast) var(--ease-out-quart),
+      padding-inline var(--duration-normal) var(--ease-out-expo);
+  }
+
+  .cv__volume:hover .cv__vol-reveal,
+  .cv__volume:focus-within .cv__vol-reveal,
+  .cv__volume.is-adjusting .cv__vol-reveal {
+    width: 5.5rem;
+    padding-inline: 0.25rem 0.75rem;
+    opacity: 1;
+  }
+
+  .cv__vol-slider {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 1.5rem;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .cv__vol-slider:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+    border-radius: 999px;
+  }
+
+  .cv__vol-track {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--color-border);
+  }
+
+  .cv__vol-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: block;
+    width: var(--cv-volume, 100%);
+    border-radius: 999px;
+    background: var(--color-accent);
+  }
+
+  .cv__vol-thumb {
+    position: absolute;
+    top: 50%;
+    left: var(--cv-volume, 100%);
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 999px;
+    background: var(--color-text-primary);
+    transform: translate(-50%, -50%);
+    transition: transform var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .cv__vol-slider:hover .cv__vol-thumb,
+  .cv__volume.is-adjusting .cv__vol-thumb {
+    transform: translate(-50%, -50%) scale(1.25);
+  }
+
+  .cv__icon-pause,
+  .cv.is-playing .cv__icon-play,
+  .cv__icon-muted,
+  .cv.is-muted .cv__icon-vol,
+  .cv__icon-fs-exit,
+  .cv.is-fullscreen .cv__icon-fs-enter {
+    display: none;
+  }
+
+  .cv.is-playing .cv__icon-pause,
+  .cv.is-muted .cv__icon-muted,
+  .cv.is-fullscreen .cv__icon-fs-exit {
+    display: block;
+  }
+
+  .cv__time {
+    color: var(--color-text-muted);
+    font: var(--label);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  .cv__caption {
+    margin-top: 0.625rem;
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .cv__frame:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    border: 0;
+    border-radius: 0;
+    background: var(--color-bg-primary);
+  }
+
+  .cv__frame:fullscreen .cv__stage {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--color-bg-primary);
+  }
+
+  .cv.is-fullscreen.is-playing:not(.is-hud) .cv__stage {
+    cursor: none;
+  }
+
+  .cv__frame:fullscreen .cv__player {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .cv.is-fullscreen .cv__controls {
+    position: absolute;
+    inset: auto 1.25rem 1.25rem;
+    z-index: 2;
+    display: grid;
+    gap: 0.375rem;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.625rem;
+    background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: var(--shadow-popover);
+    opacity: 0;
+    transform: translateY(0.5rem);
+    pointer-events: none;
+    transition:
+      opacity var(--duration-normal) var(--ease-out-quart),
+      transform var(--duration-normal) var(--ease-out-expo);
+  }
+
+  .cv.is-fullscreen.is-hud .cv__controls {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .cv.is-fullscreen .cv__scrub {
+    align-items: center;
+    height: 0.875rem;
+    margin-top: 0;
+  }
+
+  .cv.is-fullscreen .cv__track,
+  .cv.is-fullscreen .cv__buffered,
+  .cv.is-fullscreen .cv__progress {
+    border-radius: 999px;
+  }
+
+  .cv.is-fullscreen .cv__track {
+    height: 3px;
+  }
+
+  .cv.is-fullscreen .cv__scrub:hover .cv__track,
+  .cv.is-fullscreen .cv__scrub.is-scrubbing .cv__track {
+    height: 5px;
+  }
+
+  .cv.is-fullscreen .cv__bar {
+    padding: 0;
+  }
+
+  :global(.prose) .cv.is-fullscreen .cv__cue {
+    bottom: 1.5rem;
+    left: 1.5rem;
+  }
+
+  :global(.prose) .cv.is-fullscreen.is-hud .cv__cue {
+    bottom: 6.25rem;
+  }
+
+  @media (any-hover: none) {
+    .cv__vol-reveal {
+      display: none;
+    }
+  }
+
+  @media (max-width: 719px) {
+    .cv {
+      margin-block: 1.5rem;
+    }
+
+    .cv__bar {
+      padding: 0.25rem 0.625rem 0.5rem;
+    }
+
+    :global(.prose) .cv__cue {
+      bottom: 0.625rem;
+      left: 0.625rem;
+      font-size: var(--font-size-xs);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cv__overlay,
+    .cv__play-badge,
+    .cv__track,
+    .cv__btn,
+    .cv__volume,
+    .cv__vol-btn,
+    .cv__vol-reveal,
+    .cv__vol-thumb,
+    .cv__controls,
+    :global(.prose) .cv__cue {
+      transition: none;
+    }
+  }
+</style>

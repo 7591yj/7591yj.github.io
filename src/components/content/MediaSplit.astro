@@ -1,0 +1,90 @@
+---
+interface Props {
+  src: string;
+  alt?: string;
+  caption?: string;
+  ratio?: "even" | "text-wide";
+}
+
+const { src, alt = "", caption, ratio = "text-wide" } = Astro.props;
+---
+
+<div class:list={["media-split", { "media-split--even": ratio === "even" }]}>
+  <div class="media-split__body">
+    <slot />
+  </div>
+  <figure class="media-split__figure">
+    <img
+      src={src}
+      alt={alt}
+      class="media-split__img"
+      loading="lazy"
+      decoding="async"
+    />
+    {caption && <figcaption class="media-split__caption">{caption}</figcaption>}
+  </figure>
+</div>
+
+<style>
+  .media-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1.5rem, 3.5vw, 3rem);
+    margin: 2rem 0;
+  }
+
+  :global(.prose)
+    .media-split:has(> .media-split__body > :global(:is(h3, h4):first-child)) {
+    margin-top: 4.5rem;
+  }
+
+  .media-split--even {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :global(.prose) .media-split__body > :global(:first-child) {
+    margin-top: 0;
+  }
+
+  :global(.prose) .media-split__body > :global(:last-child) {
+    margin-bottom: 0;
+  }
+
+  :global(.prose) .media-split__figure {
+    margin: 0;
+  }
+
+  .media-split__img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 0.375rem;
+    background: var(--color-bg-secondary);
+  }
+
+  .media-split__caption {
+    margin-top: 0.625rem;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-base);
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 859px) {
+    .media-split,
+    .media-split--even {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+    }
+  }
+
+  @media (max-width: 719px) {
+    :global(.prose)
+      .media-split:has(
+        > .media-split__body > :global(:is(h3, h4):first-child)
+      ) {
+      margin-top: 3rem;
+    }
+  }
+</style>
