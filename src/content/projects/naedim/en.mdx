@@ -1,0 +1,150 @@
+---
+title: "Naedim"
+subtitle: "Smart white cane with on-device vision and directional haptics"
+lead: "Add local obstacle detection, directional haptics, and voice guidance without changing how a white cane is used."
+intro: >-
+  Naedim is a prototype smart white cane built for Introduction to IoT and Edge
+  Computing at Inha University. Instead of replacing a familiar white cane with
+  expensive proprietary hardware, it clips two low-cost boards onto an existing
+  cane and offloads vision inference and speech to the walker's own phone. I
+  built the companion app, Arduino and ESP32 firmware, wire protocol, and
+  hardware-free test bench.
+role: "App & firmware"
+year: 2026
+status: prototype
+link: "https://github.com/naedim-lab/naedim"
+thumbnail: "../../../assets/projects/naedim.webp"
+tags:
+  - Hardware
+  - AI
+  - Mobile
+---
+
+> Naedim is a research prototype, not a certified mobility aid.
+
+<ContentVideo
+  src="https://github.com/user-attachments/assets/ce1fee60-0c77-4605-8fa5-b22960ab4877"
+  poster="/videos/projects/naedim/demo-poster.webp"
+  captions="/videos/projects/naedim/demo.vtt"
+  captionsLang="en"
+  captionsLabel="English"
+  caption="Indoor lab walk pairing the instrumented white cane with live detection, high-contrast warning states, and spoken alerts in the companion app."
+/>
+
+### Keeping the cane familiar while extending its reach
+
+A white cane already gives reliable tactile feedback for curbs, stairs, and floor-level obstacles through a side-to-side sweep. The gap sits ahead of the tip and at upper-body height: parked bicycles, protruding signs, or overhanging branches. Commercial smart canes add ultrasonic sensing and navigation at roughly $850, putting them out of reach for many walkers, while prototypes that depend on cloud inference or swallow sensor faults break trust the first time a signal drops.
+
+Naedim keeps the walker's existing cane and sweeping habit, clipping two low-cost boards onto the shaft and leaving vision inference and speech on the smartphone already in the walker's pocket. We targeted a 2021 Galaxy S21 so older phones remain usable without any cloud dependency.
+
+<ColumnList
+  title="System at a glance"
+  groups={[
+    {
+      label: "Hardware",
+      items: [
+        "Nano 33 BLE near the tip (ToF + IMU) and ESP32-CAM on the handle (160° camera + 3-motor pad).",
+        "Added parts stay around ₩50,000 excluding the phone and Nano.",
+      ],
+    },
+    {
+      label: "On-device vision",
+      items: [
+        "Fine-tuned FP16 EfficientDet-D0 models with an added distance head (29 outdoor / 15 indoor classes).",
+        "265–266 ms median latency on a 2021 Galaxy S21; 0.25 m indoor close-range MAE.",
+      ],
+    },
+    {
+      label: "Safety & testing",
+      items: [
+        "Unknown reads never map to clear, with 600 ms haptic leases and single-board fallback.",
+        "C++ firmware compiles into a native bridge wired directly into Dart CI tests.",
+      ],
+    },
+  ]}
+/>
+
+### Two cane boards, one phone, and sweep-triggered look-ahead
+
+The cane splits sensing and actuation across two inexpensive boards connected independently to the phone:
+
+<FlowStrip
+  steps={[
+    {
+      title: "Nano 33 BLE (tip)",
+      detail:
+        "Mounted 5 cm up at a 10° upward tilt; streams VL53L0X ToF range and IMU sweep motion over BLE at up to 25 Hz.",
+    },
+    {
+      title: "ESP32-CAM (handle)",
+      detail:
+        "Streams 320 × 240 frames from a 160° wide-angle lens over a local Wi-Fi WebSocket and drives left, center, and right handle motors.",
+    },
+    {
+      title: "On-device fusion",
+      detail:
+        "Analyzes the central 50% × 60% crop, fuses vision with ToF and IMU orientation, and prefers measured ToF range when both agree.",
+    },
+    {
+      title: "Haptics & speech",
+      detail:
+        "Fires directional vibration and short English or Korean alerts, with a 0.5 s all-three-motor cue at danger range.",
+    },
+  ]}
+/>
+
+To avoid cluttering the handle with extra buttons, the IMU turns a natural cane gesture into an input. The firmware tracks the median width of recent sweeps; sweeping at least 1.5× wider (and 15° wider) for two cycles requests a full-frame 800 × 600 snapshot from the ESP32-CAM and speaks up to four nearby objects with direction and estimated distance. Walkers can calibrate their own sweep thresholds or trigger the same scan from the app's **Around me** button.
+
+<ContentImage
+  src="/images/projects/naedim/hero.webp"
+  alt="Three screens of the Naedim companion app showing Path clear in green, Warning for a bicycle 3.3 m on the left in amber, and Stop for a drop-off 1.5 m ahead in red"
+  caption="Screen-reader-first UI with high-contrast states (Path clear, Warning, Stop), global text scaling, and a cancellable SOS countdown."
+/>
+
+The companion app was structured for screen-reader navigation and WCAG 2.x AA contrast from the start, with global text scaling, per-motor pad tests, and Korean or English speech. Manual SOS starts a spoken 5-second countdown; suspected-fall detection uses a configurable countdown (default 30 seconds, auto-cancelled if the cane is picked back up) before opening SMS with a map link for the user or a bystander to send.
+
+### Why FP16 won over FP32 and INT8 on a 2021 phone
+
+Standard `EfficientDet-D0` only predicts classes and bounding boxes, so both models were fine-tuned with an added distance-estimation head (~8.15 MB each in FP16 LiteRT). Switching environments in settings swaps the model weights, class list, and reference focal length together:
+
+- **Outdoor (29 classes)** fine-tuned on Korean AI-Hub sidewalk imagery, where 74.7% of depth samples sat at 6–20 m and close-range MAE was 0.79 m (0.3–3.0 m).
+- **Indoor (15 classes)** fine-tuned separately on SUN RGB-D, where 83.3% of samples sat at 0.3–4 m, bringing close-range distance MAE down to **0.25 m** at 0.3–2.0 m (0.38 m overall).
+
+Benchmarking JPEG decode through detection output on a Galaxy S21 (25 runs after 3 warm-ups) settled the precision choice:
+
+| Precision      | Galaxy S21 latency                      | Avg. distance drift vs FP32 | Warning-boundary impact (4 m)                     |
+| -------------- | --------------------------------------- | --------------------------- | ------------------------------------------------- |
+| FP32           | up to ~700 ms                           | baseline                    | Too slow for walking guidance                     |
+| FP16 (shipped) | 266 ms outdoor / 265 ms indoor (median) | 0.2 cm                      | 3.68 m obstacle stays inside caution range        |
+| INT8           | no faster than FP16                     | 11.3 cm                     | Pushed a 3.68 m obstacle to 4.20 m (missed alert) |
+
+FP16 hit p95 latencies of 324 ms (outdoor) and 294 ms (indoor) while keeping distance predictions virtually identical to FP32. Keeping warnings accurate near the 4 m boundary mattered more than shaving extra megabytes.
+
+### Failing loud when sensors or links drop
+
+In a walking aid, turning a blind sensor into a green screen is worse than offering no guidance. The guidance engine enforces strict freshness windows (300 ms for ToF, 700 ms for camera frames, 100 ms for IMU orientation correction) and treats hardware loss as an explicit spoken and visual state.
+
+<KeyPoints
+  items={[
+    {
+      title: "Unknown never means clear",
+      body: "No-target and invalid ToF reads from glass, dark surfaces, glare, or a blocked lens stay encoded as unknown and are announced instead of clearing the path.",
+    },
+    {
+      title: "Leased handle haptics",
+      body: "Every motor command carries a 600 ms lease renewed every 200 ms. If the phone freezes or drops off, the handle stops on its own; if an ack misses the 250 ms window, vibration falls back to the phone.",
+    },
+    {
+      title: "Independent board fallback",
+      body: "Losing the Nano keeps camera vision, handle haptics, and SOS active while marking floor ToF unknown. Losing the ESP32-CAM keeps ToF, IMU, speech, and phone vibration running while announcing the pad is offline.",
+    },
+  ]}
+/>
+
+### Testing real firmware without boards on the desk
+
+Both microcontrollers and the companion app share versioned protocol v3 packet layouts verified against `wire_fixtures.json` across BLE, Wi-Fi WebSocket, and CRC-16 USB serial framing. The C++ control code (`CaneController`, `CaneProtocol`, `CaneOrientation`) compiles both for the boards and into a native host bridge wired directly into the Dart system tests, so protocol parity, lease timeouts, and degraded-mode transitions run in CI without physical hardware. Running `just web` launches the app in a browser against a built-in simulated cane.
+
+Hardware guidance has been verified qualitatively on the physical prototype; a quantitative field trial against separately measured ground-truth distances has not been run yet. Automatic indoor/outdoor model switching and evaluating a separate depth model for faster phones remain open follow-up work.
+
+[Explore Naedim on GitHub](https://github.com/naedim-lab/naedim).
