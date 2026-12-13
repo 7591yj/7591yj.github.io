@@ -1,13 +1,32 @@
 ---
-import { renderManifest, renderPlan } from "./hoinPackageDemo";
+import { renderManifest, renderPlan, type Locale } from "./hoinPackageDemo";
 
 interface Props {
   caption?: string;
+  uiLocale?: Locale;
 }
 
-const { caption } = Astro.props;
+const { caption, uiLocale = "en" } = Astro.props;
 const layout = "grouped";
 const locale = "en";
+const labels =
+  uiLocale === "ja"
+    ? {
+        manifest: "マニフェスト",
+        grouped: "グループ別",
+        flat: "クラスキー",
+        folders: "フォルダ名",
+        english: "英語",
+        plan: "移動プラン",
+      }
+    : {
+        manifest: "Manifest",
+        grouped: "By group",
+        flat: "Class keys",
+        folders: "Folder names",
+        english: "English",
+        plan: "Planned moves",
+      };
 ---
 
 <figure
@@ -15,18 +34,19 @@ const locale = "en";
   data-hoin-package-demo
   data-layout={layout}
   data-locale={locale}
+  data-ui-locale={uiLocale}
 >
   <div class="hpd__frame">
     <div class="hpd__controls">
-      <div class="hpd__control" role="group" aria-label="Manifest">
-        <span class="hpd__control-label">Manifest</span>
+      <div class="hpd__control" role="group" aria-label={labels.manifest}>
+        <span class="hpd__control-label">{labels.manifest}</span>
         <button
           type="button"
           data-option="layout"
           data-value="grouped"
           aria-pressed="true"
         >
-          By group
+          {labels.grouped}
         </button>
         <button
           type="button"
@@ -34,18 +54,18 @@ const locale = "en";
           data-value="flat"
           aria-pressed="false"
         >
-          Class keys
+          {labels.flat}
         </button>
       </div>
-      <div class="hpd__control" role="group" aria-label="Folder names">
-        <span class="hpd__control-label">Folder names</span>
+      <div class="hpd__control" role="group" aria-label={labels.folders}>
+        <span class="hpd__control-label">{labels.folders}</span>
         <button
           type="button"
           data-option="locale"
           data-value="en"
           aria-pressed="true"
         >
-          English
+          {labels.english}
         </button>
         <button
           type="button"
@@ -62,16 +82,19 @@ const locale = "en";
       <div class="hpd__pane">
         <p class="hpd__pane-title">hoin-model.json</p>
         <div class="hpd__code">
-          <code data-manifest set:html={renderManifest(layout, locale)} />
+          <code
+            data-manifest
+            set:html={renderManifest(layout, locale, uiLocale)}
+          />
         </div>
       </div>
       <div class="hpd__pane">
-        <p class="hpd__pane-title">Planned moves</p>
+        <p class="hpd__pane-title">{labels.plan}</p>
         <ul
           class="hpd__plan"
           data-plan
           aria-live="polite"
-          set:html={renderPlan(layout, locale)}
+          set:html={renderPlan(layout, locale, uiLocale)}
         />
       </div>
     </div>
