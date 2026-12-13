@@ -271,35 +271,6 @@ html[data-shell] .prose a:hover {
   border-radius: 0.375rem;
 }
 
-.overview-split {
-  display: flex;
-  gap: 2rem;
-  align-items: flex-start;
-}
-
-.overview-split__text {
-  flex: 1;
-  min-width: 0;
-}
-
-.overview-split__logo {
-  flex-shrink: 0;
-  width: clamp(10rem, 18vw, 14rem);
-  color: var(--color-text-primary);
-}
-
-@media (max-width: 768px) {
-  .overview-split {
-    flex-direction: column;
-  }
-
-  .overview-split__logo {
-    width: 100%;
-    max-width: 16rem;
-    margin-inline: auto;
-  }
-}
-
 @media (max-width: 719px) {
   .prose {
     font-size: 1.0625rem;
