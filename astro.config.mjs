@@ -45,15 +45,7 @@ export default defineConfig({
       },
     },
   },
-  integrations: [
-    mdx(),
-    sitemap(),
-    react(),
-    icon({
-      iconDir: "src/icons",
-    }),
-    modulePreload(),
-  ],
+  integrations: [mdx(), sitemap(), react(), icon(), modulePreload()],
   vite: {
     plugins: [tailwindcss()],
     server: {
