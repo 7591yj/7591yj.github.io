@@ -250,6 +250,10 @@ html[data-shell] .prose a:hover {
   border-left: 2px solid var(--color-accent);
 }
 
+.prose .project-intro + blockquote {
+  margin-top: -0.75rem;
+}
+
 .prose blockquote p {
   margin: 0 0 0.75em;
   color: var(--color-text-primary);
