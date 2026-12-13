@@ -25,7 +25,6 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "sharp": "^0.35.5",
-    "swiper": "^14.0.1",
     "tailwindcss": "^4.3.2",
     "web-haptics": "^0.0.6"
   },

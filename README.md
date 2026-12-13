@@ -5,7 +5,7 @@ My portfolio and blog at [7591yj.com](https://7591yj.com).
 ## Stack
 
 - Astro, TypeScript, and Tailwind CSS
-- React for interactive components, GSAP for animation, and Swiper for carousels
+- React for interactive blog demos and GSAP for motion
 - MDX content collections with Satteri for Markdown processing
 
 Posts and projects live in `src/content/`, with shared metadata in `en.mdx`
