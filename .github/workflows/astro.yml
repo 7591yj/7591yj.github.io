@@ -3,8 +3,9 @@ name: Deploy Astro site to Pages
 on:
   push:
     branches: ["main"]
+    paths-ignore: &docs ["README.md", "LICENSE", "templates/**"]
   pull_request:
-    paths-ignore: ["README.md", "LICENSE", "templates/**"]
+    paths-ignore: *docs
   workflow_dispatch:
 
 permissions:
@@ -50,12 +51,12 @@ jobs:
         shell: bash
         run: |
           log="$RUNNER_TEMP/build.log"
-          for attempt in 1 2 3; do
+          for attempt in 1 2; do
             if pnpm build 2>&1 | tee "$log"; then exit 0; fi
             grep -q CannotFetchFontFile "$log" || exit 1
             echo "::warning::Font download failed on attempt $attempt, retrying"
           done
-          exit 1
+          pnpm build
       - name: Upload artifact
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
