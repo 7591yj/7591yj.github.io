@@ -416,7 +416,9 @@ const groups = [
     place-items: center;
     border-radius: 0.5rem;
     background: var(--color-surface);
-    box-shadow: inset 0 0 0 1px var(--color-border);
+    box-shadow:
+      inset 0 0 0 1px var(--color-border),
+      var(--shadow-layer);
     transition: box-shadow var(--duration-normal) var(--ease-out-quart);
   }
 
@@ -559,7 +561,9 @@ const groups = [
 
   .layer.is-active .layer-face,
   :global(.field-ghost.is-active) .layer-face {
-    box-shadow: inset 0 0 0 1.5px var(--color-accent);
+    box-shadow:
+      inset 0 0 0 1.5px var(--color-accent),
+      var(--shadow-layer);
   }
 
   .layer.is-active .layer-tag > :first-child,
@@ -573,7 +577,9 @@ const groups = [
   }
 
   .layer.is-hot:not(.is-active) .layer-face {
-    box-shadow: inset 0 0 0 1px var(--color-border-hover);
+    box-shadow:
+      inset 0 0 0 1px var(--color-border-hover),
+      var(--shadow-layer);
   }
 
   .stack-layers {
