@@ -1,0 +1,19 @@
+---
+import DemoToggle from "./_DemoToggle.astro";
+---
+
+<section class="solutions-inline" aria-label="Frameworks demo" data-choice="1">
+  <DemoToggle options={["Compact", "Balanced", "Spacious"]} choice={1} />
+  <div class="token-preview">
+    <div class="token-preview__card">
+      <div class="token-preview__title">Primary action</div>
+      <button class="token-preview__button">Launch</button>
+    </div>
+    <div class="token-preview__card">
+      <div class="token-preview__title">Secondary action</div>
+      <button class="token-preview__button token-preview__button--ghost">
+        Learn more
+      </button>
+    </div>
+  </div>
+</section>

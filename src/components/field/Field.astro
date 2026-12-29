@@ -10,7 +10,7 @@ export interface FieldItem {
   current?: boolean;
   tags: string[];
   href: string;
-  image?: { src: string; srcset: string; full: string; preview?: string };
+  image?: { src: string; srcset: string; preview?: string };
 }
 
 interface Props {
@@ -61,7 +61,6 @@ const groups = [
               tabindex="-1"
               draggable="false"
               data-layer={i}
-              data-full={item.image?.full}
               style={`--i: ${i}`}
             >
               <span class="layer-face">
@@ -80,11 +79,12 @@ const groups = [
                     <img
                       src={item.image.src}
                       srcset={item.image.srcset}
+                      sizes="(max-width: 899px) min(37vw, 18.6svh, 199px), min(17.4vw, 27.3vh, 261px)"
                       alt=""
                       width="320"
                       height="320"
                       decoding="async"
-                      fetchpriority={i === 0 ? "high" : "auto"}
+                      fetchpriority="high"
                       draggable="false"
                     />
                   )}
@@ -112,10 +112,11 @@ const groups = [
       }
     </ol>
 
-    <svg class="stack-leader" data-stack-leader>
-      <path data-stack-leader-path></path>
-      <circle r="3" data-stack-leader-start></circle>
-    </svg>
+    <div class="stack-leader" data-stack-leader>
+      <span data-leader-arm></span>
+      <span data-leader-tail></span>
+      <span data-leader-dot></span>
+    </div>
 
     <div
       class:list={["stack-scrub", { "is-dense": items.length > 12 }]}
@@ -207,8 +208,9 @@ const groups = [
     const stage = root.querySelector("[data-field-stage]");
     const info = root.querySelector("[data-stack-info]");
     const short = matchMedia(
-      "(max-width: 899px) and (max-height: 540px) and (orientation: landscape)",
+      "(min-width: 480px) and (max-height: 540px) and (orientation: landscape)",
     );
+    const compact = matchMedia("(max-height: 33.75rem)");
     const edge = function (selector, side, fallback) {
       const el = document.querySelector(selector);
       return el ? el.getBoundingClientRect()[side] : fallback;
@@ -220,7 +222,11 @@ const groups = [
       const vh = stage.clientHeight;
       let size;
       if (vw < 900) {
-        const top = edge(".shell-top", "bottom", 0);
+        const top = edge(
+          compact.matches ? ".shell-meta" : ".shell-top",
+          "bottom",
+          0,
+        );
         const bottom = short.matches
           ? edge(".shell-dock", "top", vh)
           : info.getBoundingClientRect().top;
@@ -229,7 +235,7 @@ const groups = [
         size = Math.min(span * 0.6, band / 1.45, 320);
         root.style.setProperty("--sy", ((top + bottom) / 2).toFixed(1) + "px");
       } else {
-        size = Math.min(420, Math.max(220, Math.min(vw * 0.28, vh * 0.44)));
+        size = Math.min(420, vw * 0.28, vw * 0.5 - 230, vh * 0.44);
         root.style.removeProperty("--sy");
       }
       root.classList.toggle("is-cramped", size < 110);
@@ -237,36 +243,50 @@ const groups = [
       return size;
     };
     window.fitField();
+    document.addEventListener("DOMContentLoaded", function () {
+      window.whenActive(function () {
+        requestAnimationFrame(function () {
+          if (root.classList.contains("is-ready")) return;
+          root.dataset.view = "list";
+          document.documentElement.classList.remove("shell-fixed");
+          document.querySelector(".field-view-pill")?.remove();
+        });
+      });
+    });
 
-    for (const img of root.querySelectorAll(".tile-plate img")) {
-      if (img.complete) continue;
-      const plate = img.parentElement;
-      plate.classList.add("is-loading");
-      const done = function () {
-        plate.classList.remove("is-loading");
-      };
-      img.decode().then(done, done);
-    }
+    requestAnimationFrame(function () {
+      for (const img of root.querySelectorAll(".tile-plate img")) {
+        if (img.complete) continue;
+        const plate = img.parentElement;
+        plate.classList.add("is-loading");
+        const done = function () {
+          plate.classList.remove("is-loading");
+        };
+        img.decode().then(done, done);
+      }
+    });
 
-    let cam;
-    try {
-      cam = JSON.parse(sessionStorage.getItem("field-cam"));
-    } catch {
-      return;
-    }
-    if (!cam || typeof cam.pos !== "number" || typeof cam.yaw !== "number")
-      return;
-    const count = root.querySelectorAll("[data-layer]").length;
-    const pos = Math.round(Math.min(count - 1, Math.max(0, cam.pos)));
-    root.dataset.intro = "brief";
-    root.style.setProperty("--pos", pos);
-    root.style.setProperty("--yaw", cam.yaw + "deg");
-    for (const el of root.querySelectorAll(
-      "[data-layer], [data-layer-row], [data-card], [data-scrub]",
-    )) {
-      const i = el.dataset.layer || el.dataset.layerRow || el.dataset.card;
-      el.classList.toggle("is-active", Number(i || el.dataset.scrub) === pos);
-    }
+    window.whenActive(function () {
+      let cam;
+      try {
+        cam = JSON.parse(sessionStorage.getItem("field-cam"));
+      } catch {
+        return;
+      }
+      if (!cam || typeof cam.pos !== "number" || typeof cam.yaw !== "number")
+        return;
+      const count = root.querySelectorAll("[data-layer]").length;
+      const pos = Math.round(Math.min(count - 1, Math.max(0, cam.pos)));
+      root.dataset.intro = "brief";
+      root.style.setProperty("--pos", pos);
+      root.style.setProperty("--yaw", cam.yaw + "deg");
+      for (const el of root.querySelectorAll(
+        "[data-layer], [data-layer-row], [data-card], [data-scrub]",
+      )) {
+        const i = el.dataset.layer || el.dataset.layerRow || el.dataset.card;
+        el.classList.toggle("is-active", Number(i || el.dataset.scrub) === pos);
+      }
+    });
   })();
 </script>
 
@@ -282,7 +302,7 @@ const groups = [
     --sy: 52%;
 
     /* Mirrors the resting pose in field.ts; keep the constants in step. */
-    --layer: clamp(220px, min(28vw, 44vh), 420px);
+    --layer: min(28vw, 50vw - 230px, 44vh, 420px);
     --pos: 0;
     --tilt: 56deg;
     --yaw: -38deg;
@@ -367,11 +387,6 @@ const groups = [
     pointer-events: none;
   }
 
-  /* Head.astro marks WebKit page transitions. */
-  :global(html.webkit-arriving) .stack-scene {
-    display: none;
-  }
-
   .stack {
     position: absolute;
     left: var(--sx);
@@ -417,7 +432,9 @@ const groups = [
     border-radius: 0.5rem;
     background: var(--color-surface);
     box-shadow: inset 0 0 0 1px var(--color-border);
-    transition: box-shadow var(--duration-normal) var(--ease-out-quart);
+    transition:
+      background-color var(--duration-normal) var(--ease-out-quart),
+      box-shadow var(--duration-normal) var(--ease-out-quart);
   }
 
   .layer-tag {
@@ -431,6 +448,7 @@ const groups = [
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--color-text-muted);
+    transition: opacity var(--duration-normal) var(--ease-out-quart);
   }
 
   .layer-tag > :first-child {
@@ -479,27 +497,45 @@ const groups = [
     pointer-events: none;
   }
 
+  .tile-plate.is-loading {
+    overflow: clip;
+  }
+
   .tile-plate.is-loading::before {
+    mask: radial-gradient(circle, var(--color-ink) 0 36%, transparent 42%) 0 0 /
+      4.1667% 4.1667%;
     opacity: 1;
+  }
+
+  .tile-plate.is-loading::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 300%;
+    background: linear-gradient(
+      115deg,
+      var(--dim) 35%,
+      transparent 50%,
+      var(--dim) 65%
+    );
+    pointer-events: none;
     animation: tile-sheen 2.2s linear infinite;
+
+    --dim: color-mix(
+      in srgb,
+      var(--plate-bg, var(--color-surface)) 55%,
+      transparent
+    );
   }
 
   @keyframes tile-sheen {
     from {
-      mask-position:
-        100% 0,
-        0 0;
-    }
-
-    to {
-      mask-position:
-        0 0,
-        0 0;
+      transform: translateX(-66.6667%);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .tile-plate.is-loading::before {
+    .tile-plate.is-loading::after {
       animation: none;
     }
   }
@@ -514,8 +550,6 @@ const groups = [
     height: 100%;
     object-fit: cover;
     border-radius: 0.25rem;
-    background: var(--preview) center / cover;
-    transition: opacity 500ms var(--ease-out-quart);
     pointer-events: none;
   }
 
@@ -557,8 +591,7 @@ const groups = [
     top: 100%;
   }
 
-  .layer.is-active .layer-face,
-  :global(.field-ghost.is-active) .layer-face {
+  .layer.is-active .layer-face {
     box-shadow: inset 0 0 0 1.5px var(--color-accent);
   }
 
@@ -567,9 +600,16 @@ const groups = [
     color: var(--color-accent);
   }
 
-  .layer.is-active .layer-handle {
+  .layer.is-active .layer-handle,
+  :global(.field-ghost.is-active) .layer-handle {
     opacity: 1;
     scale: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .layer-handle {
+      transition: none;
+    }
   }
 
   .layer.is-hot:not(.is-active) .layer-face {
@@ -587,19 +627,29 @@ const groups = [
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--color-text-muted);
-    transition: opacity 600ms var(--ease-out-quart) 500ms;
+    transition: opacity 600ms var(--ease-out-quart) 400ms;
   }
 
   .stack-layers li {
     display: grid;
-    grid-template-columns: 2.2rem 8.5rem auto;
+    grid-template-columns:
+      clamp(1.8rem, 3vw - 0.5rem, 2.2rem)
+      minmax(clamp(5.4rem, 15vw - 5rem, 8.5rem), max-content)
+      auto;
     align-items: center;
     padding: 0.35rem 0.6rem 0.35rem 0.75rem;
     border-left: 1px solid var(--color-border);
     transition:
       color var(--duration-fast),
-      border-color var(--duration-normal),
-      padding var(--duration-slow) var(--ease-out-expo);
+      border-color var(--duration-normal);
+  }
+
+  .stack-layers li > span {
+    transition: translate var(--duration-slow) var(--ease-out-expo);
+  }
+
+  .stack-layers li > :nth-child(2) {
+    padding-right: 0.3rem;
   }
 
   .stack-layers li:hover {
@@ -607,9 +657,12 @@ const groups = [
   }
 
   .stack-layers li.is-active {
-    padding-left: 1.1rem;
     border-left-color: var(--color-accent);
     color: var(--color-text-primary);
+  }
+
+  .stack-layers li.is-active > span {
+    translate: 0.35rem 0;
   }
 
   .stack-layers li.is-active > :first-child {
@@ -643,6 +696,12 @@ const groups = [
     opacity: 1;
     transform: none;
     transition-delay: 80ms;
+  }
+
+  .stack-card :is(.stack-card__meta, .stack-card__tags, .stack-card__open) {
+    transition:
+      opacity var(--duration-normal) var(--ease-out-quart),
+      translate 600ms var(--ease-out-expo);
   }
 
   .stack-card__meta {
@@ -710,9 +769,6 @@ const groups = [
   .stack-leader {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: visible;
     pointer-events: none;
     opacity: 0;
     transition: opacity var(--duration-normal) var(--ease-out-quart);
@@ -722,14 +778,23 @@ const groups = [
     opacity: 1;
   }
 
-  .stack-leader path {
-    fill: none;
-    stroke: var(--color-accent);
-    stroke-width: 1;
+  .stack-leader > span {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    background: var(--color-accent);
+    transform-origin: 0 50%;
+    will-change: transform;
   }
 
-  .stack-leader circle {
-    fill: var(--color-accent);
+  .stack-leader > [data-leader-dot] {
+    top: -3px;
+    left: -3px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
   }
 
   .field.is-leaving .stack-layers {
@@ -772,7 +837,12 @@ const groups = [
     transition: opacity 500ms var(--ease-out-quart) 300ms;
   }
 
-  .field.is-leaving .layer.is-active :is(.layer-tag, .layer-handle) {
+  .field.is-leaving .layer.is-active :is(.layer-tag, .layer-handle),
+  .field.is-leaving
+    :global(
+      .field-ghost.is-active
+        :is(.layer-tag, .layer-handle, .field-ghost__rim, .field-ghost__surface)
+    ) {
     opacity: 0;
     transition: opacity 300ms var(--ease-out-quart) 250ms;
   }
@@ -836,7 +906,7 @@ const groups = [
       pointer-events: auto;
       touch-action: none;
       cursor: pointer;
-      transition: opacity 600ms var(--ease-out-quart) 500ms;
+      transition: opacity 600ms var(--ease-out-quart) 400ms;
     }
 
     .stack-scrub > span {
@@ -893,20 +963,24 @@ const groups = [
     }
   }
 
-  @media (max-width: 899px) and (max-height: 540px) and (orientation: landscape) {
-    .field {
-      --sx: 27%;
-    }
-
+  @media (max-width: 899px) and (max-height: 33.75rem) {
     .stack-info {
-      top: 50%;
-      bottom: auto;
-      left: 50%;
-      translate: 0 -50%;
+      bottom: 4.75rem;
     }
 
     .stack-card {
+      grid-template-columns: minmax(0, 1fr) auto;
       gap: 0.5rem;
+    }
+
+    .stack-card__meta,
+    .stack-card__summary {
+      grid-column: 1 / -1;
+    }
+
+    .stack-card__open {
+      grid-area: 2 / 2;
+      align-self: center;
     }
 
     .stack-card__title {
@@ -922,7 +996,30 @@ const groups = [
     }
   }
 
-  .field[data-view="field"] .field-index {
+  @media (max-width: 899px) and (max-height: 27rem) {
+    .stack-card__meta {
+      display: none;
+    }
+
+    .stack-card__open {
+      grid-row: 1;
+    }
+  }
+
+  @media (min-width: 480px) and (max-width: 899px) and (max-height: 540px) and (orientation: landscape) {
+    .field {
+      --sx: 27%;
+    }
+
+    .stack-info {
+      top: 50%;
+      bottom: auto;
+      left: 50%;
+      translate: 0 -50%;
+    }
+  }
+
+  .field[data-view="field"]:where(:not(.is-swapping)) .field-index {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -931,8 +1028,30 @@ const groups = [
     white-space: nowrap;
   }
 
-  .field[data-view="list"] .field-stage {
+  .field[data-view="list"]:where(:not(.is-swapping)) .field-stage {
     display: none;
+  }
+
+  @media (scripting: none) {
+    :global(html.shell-fixed) {
+      overflow: auto;
+      scroll-padding-block: 5rem;
+    }
+
+    .field-stage,
+    :global(.field-view-pill),
+    :global(.field-readout) {
+      display: none;
+    }
+
+    .field[data-view="field"] .field-index {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
   }
 
   .field-index {
@@ -989,6 +1108,8 @@ const groups = [
   }
 
   .field-preview {
+    --plate-bg: var(--color-bg-secondary);
+
     position: fixed;
     top: 0;
     left: 0;
@@ -999,25 +1120,34 @@ const groups = [
     aspect-ratio: 1;
     padding: 1.5rem;
     border-radius: 0.5rem;
-    background: var(--color-bg-secondary);
+    background: var(--plate-bg);
     pointer-events: none;
     opacity: 0;
-    scale: 0.85;
+    scale: 0.72;
     transition:
       opacity var(--duration-fast),
-      scale var(--duration-normal) var(--ease-out-expo);
+      scale var(--duration-normal) var(--ease-out-expo),
+      translate 500ms var(--ease-out-quart);
   }
 
   .field-preview.is-visible {
     opacity: 1;
-    scale: 1;
+    scale: 0.85;
   }
 
   .field[data-view="field"] .field-preview {
     display: none;
   }
 
-  @media (max-width: 719px) {
+  @media (prefers-reduced-motion: reduce) {
+    .field-preview,
+    .field-preview.is-visible {
+      scale: 1;
+      transition: none;
+    }
+  }
+
+  @media (width < 45rem) {
     .field-index li a {
       grid-template-columns: 1fr auto;
     }
@@ -1028,24 +1158,40 @@ const groups = [
     }
   }
 
-  .field.is-swapping[data-view="list"] .field-stage {
-    display: block;
-    visibility: hidden;
+  .field.is-swapping .stack-scene {
+    opacity: 0;
   }
 
-  .field.is-swapping
+  .field.is-swapping[data-view="field"]
+    :is(.stack-layers, .stack-info, .stack-guides, .stack-scrub) {
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .field.is-swapping[data-view="field"] .field-stage::before {
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  .field.is-swapping[data-view="list"]
     :is(.stack-layers, .stack-info, .stack-guides, .stack-scrub) {
     opacity: 0;
     transition: opacity 250ms var(--ease-out-quart);
   }
 
-  .field.is-swapping .field-stage::before {
+  .field.is-swapping[data-view="list"] .field-stage::before {
     opacity: 0;
     transition: opacity 400ms var(--ease-out-quart);
   }
 
   .field-index.is-dealing .field-index__year {
     border-top-color: transparent;
+  }
+
+  .field[data-view="list"] .is-dealing .field-index__year {
+    transition: none;
   }
 
   /* field.ts deals cloned layer faces inside ghosts during view swaps. */
@@ -1055,15 +1201,48 @@ const groups = [
     left: 0;
     z-index: 1;
     pointer-events: none;
-    will-change: transform, width, height, opacity;
+    will-change: transform, opacity;
+  }
+
+  :global(.field-ghost__rim),
+  :global(.field-ghost__surface) {
+    position: absolute;
+    inset: 0;
+    background: var(--color-surface);
+  }
+
+  :global(.field-ghost__rim) {
+    background: linear-gradient(var(--color-border) 0 0), var(--color-surface);
+  }
+
+  :global(.field-ghost.is-active .field-ghost__rim) {
+    background: var(--color-accent);
   }
 
   :global(.field-ghost) .layer-face {
-    overflow: hidden;
+    box-shadow: none;
+    background: transparent;
+    transition: none;
   }
 
   /* Keyframes only set "from", so they land on whatever field.ts has written. */
   @media (prefers-reduced-motion: no-preference) {
+    :global(html.from-shell) .field:not(.is-live) .stack {
+      animation: none;
+    }
+
+    :global(html.from-shell)
+      .field:not(.is-live)
+      :is(
+        .layer,
+        .stack-card.is-active,
+        .stack-guides,
+        .stack-layers,
+        .stack-scrub
+      ) {
+      animation: field-fade 260ms var(--ease-out-expo) backwards;
+    }
+
     .field:not(.is-live) .stack {
       animation: field-settle var(--intro-settle) var(--ease-out-expo) backwards;
     }
@@ -1074,7 +1253,7 @@ const groups = [
     }
 
     .field:not(.is-live) .stack-card.is-active {
-      animation: field-card 600ms var(--ease-out-expo) 400ms backwards;
+      animation: field-card 600ms var(--ease-out-expo) backwards;
     }
 
     .field:not(.is-live) .stack-guides {
@@ -1103,7 +1282,7 @@ const groups = [
 
   @keyframes field-card {
     from {
-      opacity: 0;
+      opacity: 0.5;
       transform: translateY(0.75rem);
     }
   }
@@ -1116,7 +1295,9 @@ const groups = [
 </style>
 
 <style is:global>
-  html.field-leaving :is(.shell-dock__start, .shell-dock__end) > * {
+  html.field-leaving
+    :is(.shell-dock__start, .shell-dock__end)
+    > :not(:focus-visible, :has(:focus-visible)) {
     opacity: 0;
     transition: opacity 300ms var(--ease-out-quart);
   }

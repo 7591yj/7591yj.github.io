@@ -1,6 +1,6 @@
 import { getCollection, type CollectionEntry } from "astro:content";
 import { getRelativeLocaleUrl } from "astro:i18n";
-import { defaultLocale, type Locale } from "@/i18n/ui";
+import { defaultLocale, locales, type Locale } from "@/i18n/ui";
 
 type Section = "blog" | "projects";
 
@@ -30,6 +30,7 @@ export type ProjectEntry = LocalizedEntry<"projects">;
 async function getLocalized<S extends Section>(
   section: S,
   locale: Locale,
+  translations?: CollectionEntry<(typeof translationCollections)[S]>[],
 ): Promise<LocalizedEntry<S>[]> {
   const sources = (await getCollection(section)) as CollectionEntry<S>[];
   const url = (slug: string) =>
@@ -47,12 +48,11 @@ async function getLocalized<S extends Section>(
   }
 
   const bySlug = new Map(sources.map((entry) => [entry.id, entry]));
-  const translations = await getCollection(
-    translationCollections[section],
-    ({ id }) => id.endsWith(`/${locale}`),
-  );
+  const available =
+    translations ?? (await getCollection(translationCollections[section]));
 
-  return translations.map((translation) => {
+  const localized = available.filter(({ id }) => id.endsWith(`/${locale}`));
+  return localized.map((translation) => {
     const slug = translation.id.split("/")[0];
     const base = bySlug.get(slug);
 
@@ -88,18 +88,33 @@ export function getProjects(locale: Locale): Promise<ProjectEntry[]> {
   return getLocalized("projects", locale);
 }
 
-function toPaths<E extends LocalizedEntry<Section>>(entries: E[]) {
-  return entries.map((entry) => ({
-    params: { slug: entry.slug },
-    props: { entry },
-    cacheKey: entry.digest,
-  }));
+async function getPaths<S extends Section>(section: S, locale: Locale) {
+  const translations = await getCollection(translationCollections[section]);
+  const ids = new Set(translations.map(({ id }) => id));
+  const entries = await getLocalized(section, locale, translations);
+  const others = locales.filter((other) => other !== locale);
+  const fallback = section === "blog" ? "/blog" : "/";
+
+  return entries.map((entry) => {
+    const alternates: Partial<Record<Locale, string>> = {};
+    for (const other of others) {
+      const available =
+        other === defaultLocale || ids.has(`${entry.slug}/${other}`);
+      const path = available ? `/${section}/${entry.slug}` : fallback;
+      alternates[other] = getRelativeLocaleUrl(other, path);
+    }
+    return {
+      params: { slug: entry.slug },
+      props: { entry, alternates },
+      cacheKey: JSON.stringify([entry.digest, alternates]),
+    };
+  });
 }
 
-export async function getBlogPaths(locale: Locale) {
-  return toPaths(await getBlogPosts(locale));
+export function getBlogPaths(locale: Locale) {
+  return getPaths("blog", locale);
 }
 
-export async function getProjectPaths(locale: Locale) {
-  return toPaths(await getProjects(locale));
+export function getProjectPaths(locale: Locale) {
+  return getPaths("projects", locale);
 }

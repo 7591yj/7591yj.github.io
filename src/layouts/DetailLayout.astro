@@ -1,22 +1,16 @@
 ---
-import type { ImageMetadata } from "astro";
+import EntryHero, {
+  type HeroProps,
+} from "../components/content/EntryHero.astro";
 import Shell, { type Alternates, type ShellSection } from "./Shell.astro";
 import TableOfContents from "../components/content/TableOfContents/TableOfContents.astro";
+import "../styles/prose.css";
+import "../styles/content.css";
 
-export type MetaItem = { label: string } & (
-  | { value: string; href?: string }
-  | { links: { label: string; href: string }[] }
-);
-
-interface Props {
+export type { MetaItem } from "../components/content/EntryHero.astro";
+interface Props extends HeroProps {
   title: string;
   section: ShellSection;
-  headingTitle: string;
-  subtitle?: string;
-  image?: ImageMetadata | string;
-  meta: MetaItem[];
-  tags?: string[];
-  tagsLabel: string;
   alternates: Alternates;
   backLinkHref: string;
   backLinkLabel: string;
@@ -29,12 +23,6 @@ interface Props {
 const {
   title,
   section,
-  headingTitle,
-  subtitle,
-  image,
-  meta,
-  tags = [],
-  tagsLabel,
   alternates,
   backLinkHref,
   backLinkLabel,
@@ -42,6 +30,7 @@ const {
   description,
   type,
   publishDate,
+  ...hero
 } = Astro.props;
 ---
 
@@ -55,66 +44,8 @@ const {
 >
   <div class="read-progress" aria-hidden="true"></div>
   <main class="entry">
-    <header class:list={["entry-hero", { "entry-hero--text": !image }]}>
-      <div class="entry-hero__text">
-        <h1 class="display entry-title">{headingTitle}</h1>
-        {
-          subtitle && (
-            <p class="entry-sub" data-reveal>
-              {subtitle}
-            </p>
-          )
-        }
-        {
-          tags.length > 0 && (
-            <ul class="entry-tags" aria-label={tagsLabel} data-reveal>
-              {tags.map((tag) => (
-                <li>
-                  <span class="chip">{tag}</span>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-        <dl class="entry-meta" data-reveal>
-          {
-            meta.map((item) => (
-              <>
-                <dt>{item.label}</dt>
-                <dd class:list={{ "entry-meta__links": "links" in item }}>
-                  {"links" in item ? (
-                    item.links.map(({ label, href }) => (
-                      <a href={href} target="_blank" rel="noopener noreferrer">
-                        {label} ↗
-                      </a>
-                    ))
-                  ) : item.href ? (
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {item.value} ↗
-                    </a>
-                  ) : (
-                    item.value
-                  )}
-                </dd>
-              </>
-            ))
-          }
-        </dl>
-      </div>
-      {
-        image && (
-          <div class="entry-plate">
-            <img src={typeof image === "string" ? image : image.src} alt="" />
-          </div>
-        )
-      }
-    </header>
-
-    <section class="entry-body" data-reveal>
+    <EntryHero {...hero} />
+    <section class="entry-body" data-reveal style="--order: 3">
       {
         headings.length > 0 && (
           <aside class="entry-toc">
@@ -140,99 +71,6 @@ const {
 <style>
   .entry {
     padding-bottom: 9rem;
-  }
-
-  .entry-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    align-items: end;
-    gap: clamp(2rem, 5vw, 5rem);
-    padding: clamp(8rem, 20vh, 12rem) var(--gutter) clamp(3rem, 7vh, 5rem);
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .entry-hero--text {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .entry-hero__text {
-    display: grid;
-    gap: 1.25rem;
-  }
-
-  .entry-title {
-    justify-self: start;
-    view-transition-name: hero-title;
-  }
-
-  :global(.arrive-dive) .entry-sub {
-    view-transition-name: hero-sub;
-  }
-
-  :global(.js-motion.arrive-dive) .entry-sub {
-    visibility: visible;
-    animation: none;
-  }
-
-  .entry-sub {
-    font: 400 clamp(1.125rem, 1.6vw, 1.375rem) / 1.35 var(--font-display);
-    color: var(--color-text-secondary);
-  }
-
-  .entry-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    margin: -0.25rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .entry-meta {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: baseline;
-    gap: 0.6rem 2rem;
-    margin-top: 0.75rem;
-  }
-
-  .entry-meta dt {
-    font: var(--label);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--color-text-muted);
-  }
-
-  .entry-meta dd {
-    font-size: var(--font-size-base);
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-  }
-
-  .entry-meta__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-  }
-
-  :global(html[data-shell]) .entry-meta a:hover {
-    color: var(--color-accent);
-  }
-
-  .entry-plate {
-    justify-self: end;
-    display: grid;
-    place-items: center;
-    width: min(100%, 30rem);
-    aspect-ratio: 1;
-    view-transition-name: hero-plate;
-  }
-
-  .entry-plate img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 0.375rem;
   }
 
   .entry-body {
@@ -273,34 +111,7 @@ const {
     color: var(--color-accent);
   }
 
-  @media (max-width: 859px) {
-    .entry-hero {
-      grid-template-columns: 1fr;
-      align-items: start;
-    }
-
-    .entry-plate {
-      grid-row: 1;
-      justify-self: start;
-      width: min(60%, 16rem);
-    }
-  }
-
   @media (max-width: 719px) {
-    .entry-hero {
-      gap: 2rem;
-      padding: var(--page-top) var(--gutter) var(--page-head-end);
-    }
-
-    .entry-hero__text {
-      gap: 1rem;
-    }
-
-    .entry-meta {
-      gap: 0.55rem 1.5rem;
-      margin-top: 0.5rem;
-    }
-
     .entry-body {
       padding-top: var(--page-head-end);
     }

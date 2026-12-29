@@ -1,31 +1,25 @@
-import { WebHaptics } from "web-haptics";
+import type { HapticInput, WebHaptics } from "web-haptics";
 
-const ASTRO_BEFORE_SWAP = "astro:before-swap";
-const ASTRO_PAGE_LOAD = "astro:page-load";
+let haptics: Promise<WebHaptics | undefined> | undefined;
 
-// web-haptics debug audio loses the first iOS click gesture.
-const create = () => new WebHaptics({ debug: false });
-
-let instance: WebHaptics | null = null;
-
-if (typeof document !== "undefined") {
-  instance = create();
-
-  // Release audio and DOM references before Astro swaps pages.
-  document.addEventListener(ASTRO_BEFORE_SWAP, () => {
-    instance?.destroy();
-    instance = null;
-  });
-
-  document.addEventListener(ASTRO_PAGE_LOAD, () => {
-    instance = create();
-  });
+export function loadHaptics() {
+  haptics ??= import("web-haptics").then(
+    ({ WebHaptics }) => new WebHaptics(),
+    () => (haptics = undefined),
+  );
 }
 
-export function triggerHaptic(pattern: unknown): void {
+addEventListener(
+  "pointerdown",
+  ({ pointerType }) => {
+    if (pointerType !== "mouse") loadHaptics();
+  },
+  { capture: true },
+);
+
+export async function triggerHaptic(pattern: HapticInput) {
   try {
-    if (!instance) instance = create();
-    instance.trigger(pattern as never);
+    await (await haptics)?.trigger(pattern);
   } catch (error) {
     if (import.meta.env.DEV) console.warn({ error });
   }

@@ -5,6 +5,10 @@ description: "My Linux Journey and the Choice to Move to NixOS"
 tags: ["linux"]
 ---
 
+import machine from "./machine.jpg";
+import jellyfin from "./jellyfin.webp";
+import laptop from "./laptop.webp";
+import server from "./server.webp";
 import NixOSLogo from "@/components/content/NixOSLogo/NixOSLogo.astro";
 
 > **QUICK DISCLAIMER:**
@@ -44,11 +48,13 @@ janky NAS - and the list goes on.
 
 <ImageGrid columns={2}>
   <ImageContainer
-    src="https://7591yj.x02.me/i/BW8A.jpg"
+    src={machine}
+    href="https://7591yj.x02.me/i/BW8A.jpg"
     alt="The jank machine"
   />
   <ImageContainer
-    src="https://7591yj.x02.me/i/CGBE.png"
+    src={jellyfin}
+    href="https://7591yj.x02.me/i/CGBE.png"
     alt="Using Jellyfin server"
   />
 </ImageGrid>
@@ -167,11 +173,13 @@ actively maintain it so I haven't had an issue yet - and I hope that day never c
 
 <ImageGrid columns={2}>
   <ImageContainer
-    src="https://7591yj.x02.me/i/ZV9GJY.png"
+    src={laptop}
+    href="https://7591yj.x02.me/i/ZV9GJY.png"
     alt="My primary laptop, running NixOS"
   />
   <ImageContainer
-    src="https://7591yj.x02.me/i/SQHU2.png"
+    src={server}
+    href="https://7591yj.x02.me/i/SQHU2.png"
     alt="Home server setup, wip"
   />
 </ImageGrid>

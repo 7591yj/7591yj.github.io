@@ -5,6 +5,7 @@ import ErrorPage from "../components/error/ErrorPage.astro";
 <ErrorPage code={404} />
 
 <script>
-  import { triggerHaptic } from "../haptics-instance";
-  triggerHaptic("error");
+  import { loadHaptics, triggerHaptic } from "../haptics-instance";
+  loadHaptics();
+  void triggerHaptic("error");
 </script>

@@ -5,7 +5,6 @@ My portfolio and blog at [7591yj.com](https://7591yj.com).
 ## Stack
 
 - Astro, TypeScript, and Tailwind CSS
-- React for interactive blog demos and GSAP for motion
 - MDX content collections with Satteri for Markdown processing
 
 Posts and projects live in `src/content/`, with shared metadata in `en.mdx`
@@ -38,9 +37,13 @@ pnpm install
 pnpm dev
 ```
 
-| Command        | Purpose                           |
-| -------------- | --------------------------------- |
-| `pnpm build`   | Build the site to `dist/`         |
-| `pnpm preview` | Preview the production build      |
-| `pnpm check`   | Check formatting, lint, and types |
-| `pnpm format`  | Format the project                |
+| Command         | Purpose                                                |
+| --------------- | ------------------------------------------------------ |
+| `pnpm build`    | Build the site to `dist/`                              |
+| `pnpm preview`  | Preview the production build                           |
+| `pnpm check`    | Check formatting, lint, and types                      |
+| `pnpm format`   | Format the project                                     |
+| `pnpm test:e2e` | Build and run the browser tests in Chromium and WebKit |
+
+Before the first browser test run, install the two Playwright browsers with
+`pnpm exec playwright install chromium webkit`.

@@ -36,7 +36,7 @@ const previews = await Promise.all(
     <ol class="writing-list interactive-list" data-writing-list>
       {
         posts.map((post, i) => (
-          <li data-reveal>
+          <li data-reveal style={`--order: ${i + 1}`}>
             <a
               class="interactive-row"
               href={post.url}
@@ -162,7 +162,7 @@ const previews = await Promise.all(
     display: grid;
     gap: 1rem;
     width: 17rem;
-    margin: -2rem 0 0 2.5rem;
+    max-width: calc(100vw - 32px);
     padding: 1.1rem 1.25rem 1.25rem;
     border-radius: 0.5rem;
     background: var(--color-bg-secondary);
@@ -172,7 +172,14 @@ const previews = await Promise.all(
     scale: 0.6;
     transition:
       opacity var(--duration-normal) var(--ease-out-quart),
-      scale 600ms var(--ease-out-expo);
+      scale 600ms var(--ease-out-expo),
+      transform var(--follow, 600ms) var(--ease-out-quart);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .writing-preview {
+      transition: none;
+    }
   }
 
   .writing-preview.is-visible {
@@ -180,7 +187,7 @@ const previews = await Promise.all(
     scale: 1;
   }
 
-  @media (max-width: 719px) {
+  @media (width < 45rem) {
     .writing-list a {
       grid-template-columns: 1fr auto;
       gap: 0.6rem 1rem;

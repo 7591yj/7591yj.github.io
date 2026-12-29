@@ -1,43 +1,55 @@
-const COPY_LABEL = "COPY";
-const COPIED_LABEL = "COPIED";
 const COPY_RESET_DELAY_MS = 2000;
 
-function scrollToHash() {
-  const hash = window.location.hash.slice(1);
-  if (!hash) return;
-  let id = hash;
-  try {
-    id = decodeURIComponent(hash);
-  } catch {
-    id = hash;
-  }
-  const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: "smooth" });
-}
-
 function setupCopyButtons() {
+  const labels =
+    document.documentElement.lang === "ja"
+      ? {
+          copy: "コピー",
+          action: "コードをコピー",
+          copied: "コピーしました",
+          failed: "コピーできませんでした",
+        }
+      : {
+          copy: "COPY",
+          action: "Copy code",
+          copied: "COPIED",
+          failed: "COPY FAILED",
+        };
   document.querySelectorAll(".prose pre").forEach((pre) => {
-    if (pre.querySelector(".copy-btn")) return;
+    const code = pre.querySelector("code");
+    if (!code || pre.querySelector(".copy-btn")) return;
     const btn = document.createElement("button");
+    const status = document.createElement("span");
+    status.className = "sr-only";
+    status.setAttribute("role", "status");
+    btn.type = "button";
     btn.className = "copy-btn";
-    btn.textContent = COPY_LABEL;
-    btn.setAttribute("aria-label", "Copy code");
+    btn.textContent = labels.copy;
+    btn.setAttribute("aria-label", labels.action);
+    let copying = false;
+    let resetTimer = 0;
+    const reset = () => {
+      btn.textContent = labels.copy;
+      btn.classList.remove("has-feedback");
+      status.textContent = "";
+    };
     btn.addEventListener("click", async () => {
-      const code = pre.querySelector("code");
-      if (!code) return;
+      if (copying) return;
+      copying = true;
+      window.clearTimeout(resetTimer);
+      reset();
+      let message = labels.copied;
       try {
         await navigator.clipboard.writeText(code.innerText);
-        btn.textContent = COPIED_LABEL;
-        btn.classList.add("copied");
-        setTimeout(() => {
-          btn.textContent = COPY_LABEL;
-          btn.classList.remove("copied");
-        }, COPY_RESET_DELAY_MS);
-      } catch (error) {
-        if (import.meta.env.DEV) console.warn({ error });
+      } catch {
+        message = labels.failed;
       }
+      copying = false;
+      btn.textContent = status.textContent = message;
+      btn.classList.add("has-feedback");
+      resetTimer = window.setTimeout(reset, COPY_RESET_DELAY_MS);
     });
-    pre.appendChild(btn);
+    pre.append(btn, status);
   });
 }
 
@@ -75,64 +87,22 @@ function setupSweepInv() {
     });
 }
 
-function recordHeroSpots() {
-  // field.ts reads these positions to land the stack's plate and text.
-  const title = document.querySelector<HTMLElement>(".entry-title");
-  const sub = document.querySelector<HTMLElement>(".entry-sub");
-  const plate = document.querySelector<HTMLElement>(".entry-plate");
-  if (!title || !sub || !plate) return;
-  const spot = (el: HTMLElement) => {
-    let x = 0;
-    let y = 0;
-    for (
-      let e: HTMLElement | null = el;
-      e;
-      e = e.offsetParent as HTMLElement | null
-    ) {
-      x += e.offsetLeft;
-      y += e.offsetTop;
-    }
-    return {
-      x,
-      y,
-      width: el.offsetWidth,
-      font: parseFloat(getComputedStyle(el).fontSize),
-    };
-  };
-  void document.fonts.ready.then(() => {
-    try {
-      localStorage.setItem(
-        `hero:v7:${location.pathname}:${window.innerWidth}x${window.innerHeight}`,
-        JSON.stringify({
-          title: spot(title),
-          sub: spot(sub),
-          plate: spot(plate),
-        }),
-      );
-    } catch {
-      return;
-    }
-  });
-}
-
 function setup() {
-  scrollToHash();
-  recordHeroSpots();
   setupCopyButtons();
   setupSweeps();
   setupSweepInv();
 
-  document
-    .querySelectorAll(".prose h3[id], .prose h4[id], .prose h5[id]")
-    .forEach((heading) => {
-      heading.addEventListener("click", (e) => {
-        if ((e.target as Element).closest("a")) return;
-        e.preventDefault();
-        const id = heading.id;
-        history.pushState(null, "", `#${id}`);
-        heading.scrollIntoView({ behavior: "smooth" });
-      });
-    });
+  for (const heading of document.querySelectorAll<HTMLElement>(
+    ".prose h3[id], .prose h4[id], .prose h5[id]",
+  )) {
+    heading.tabIndex = -1;
+    if (heading.querySelector("a")) continue;
+    const link = document.createElement("a");
+    link.className = "heading-anchor";
+    link.href = `#${encodeURIComponent(heading.id)}`;
+    link.append(...heading.childNodes);
+    heading.append(link);
+  }
 }
 
 setup();

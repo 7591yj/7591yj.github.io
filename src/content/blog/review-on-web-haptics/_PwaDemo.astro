@@ -1,0 +1,110 @@
+---
+const panels = ["Without PWA", "With PWA"];
+---
+
+<section class="solutions-inline" aria-label="PWA demo" data-pwa-demo>
+  <div class="pwa-compare">
+    <div class="pwa-compare__controls">
+      <span class="led led--active"></span>
+      <span class="pwa-compare__status-label">Online</span>
+      <button>Fetch update</button>
+      <button>Go offline</button>
+    </div>
+    <div class="pwa-compare__panels">
+      {
+        panels.map((title) => (
+          <div class="pwa-compare__panel">
+            <div class="pwa-compare__panel-title">{title}</div>
+            <div class="pwa-compare__content">
+              <p class="pwa-compare__note">No data yet. Fetch while online.</p>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  import { PING, SWITCH } from "../../../haptics";
+  import { haptics } from "./_haptics";
+
+  type Line = [kind: "payload" | "error" | "note", text: string];
+
+  const demo = document.querySelector("[data-pwa-demo]")!;
+  const led = demo.querySelector(".led")!;
+  const label = demo.querySelector(".pwa-compare__status-label")!;
+  const [fetchButton, networkButton] = demo.querySelectorAll("button");
+  const [withoutPwa, withPwa] = demo.querySelectorAll(".pwa-compare__content");
+
+  const empty: Line = ["note", "No data yet. Fetch while online."];
+  const error: Line = ["error", "Network error"];
+
+  let offline = false;
+  let syncedAt = "";
+
+  const write = (panel: Element, ...lines: Line[]) =>
+    panel.replaceChildren(
+      ...lines.map(([kind, text]) => {
+        const line = document.createElement("p");
+        line.className = `pwa-compare__${kind}`;
+        line.textContent = text;
+        return line;
+      }),
+    );
+
+  const show = () => {
+    led.classList.toggle("led--active", !offline);
+    led.classList.toggle("led--hollow", offline);
+    label.textContent = offline ? "Offline" : "Online";
+    fetchButton.disabled = offline;
+    networkButton.textContent = offline ? "Go online" : "Go offline";
+
+    const payload: Line = [
+      "payload",
+      `Payload: "Status synced at ${syncedAt}."`,
+    ];
+    const source = offline ? "From cache" : "Cached";
+
+    if (offline) {
+      write(withoutPwa, error, [
+        "note",
+        "No cached data · Cannot serve offline",
+      ]);
+    } else if (syncedAt) {
+      write(withoutPwa, payload, ["note", "Live from network"]);
+    }
+
+    if (syncedAt) {
+      write(withPwa, payload, ["note", `${source} · ${syncedAt}`]);
+    } else if (offline) {
+      write(withPwa, error, [
+        "note",
+        "No cache yet. Fetch while online first.",
+      ]);
+    }
+
+    if (!offline && !syncedAt) {
+      write(withoutPwa, empty);
+      write(withPwa, empty);
+    }
+  };
+
+  fetchButton.addEventListener("click", () => {
+    void haptics.trigger(PING);
+    syncedAt = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    show();
+  });
+
+  networkButton.addEventListener("click", () => {
+    void haptics.trigger(SWITCH);
+    offline = !offline;
+    show();
+  });
+
+  show();
+</script>

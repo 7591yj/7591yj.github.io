@@ -11,6 +11,93 @@ type FullscreenVideo = HTMLVideoElement & {
 };
 
 const HUD_HIDE_MS = 2400;
+const PREVIEW_INTERVAL_MS = 125;
+
+function bindSlider(
+  slider: HTMLElement,
+  setActive: (active: boolean) => void,
+  update: (ratio: number, final: boolean) => void,
+) {
+  let pointer: number | null = null;
+  let rect: DOMRect | undefined;
+  let clientX = 0;
+  let frame = 0;
+  const invalidate = () => {
+    rect = undefined;
+  };
+  const observer = new ResizeObserver(invalidate);
+
+  const apply = (final: boolean) => {
+    rect ??= slider.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    update(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)), final);
+  };
+
+  slider.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || pointer !== null) return;
+    slider.setPointerCapture(event.pointerId);
+    pointer = event.pointerId;
+    clientX = event.clientX;
+    observer.observe(slider);
+    window.addEventListener("resize", invalidate);
+    window.addEventListener("scroll", invalidate, true);
+    setActive(true);
+    apply(false);
+  });
+
+  slider.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== pointer) return;
+    clientX = event.clientX;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      apply(false);
+    });
+  });
+
+  const end = (event: PointerEvent) => {
+    if (event.pointerId !== pointer) return;
+    pointer = null;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    observer.disconnect();
+    window.removeEventListener("resize", invalidate);
+    window.removeEventListener("scroll", invalidate, true);
+    if (event.type === "pointerup") {
+      clientX = event.clientX;
+      invalidate();
+      apply(true);
+    }
+    invalidate();
+    setActive(false);
+  };
+  slider.addEventListener("pointerup", end);
+  slider.addEventListener("pointercancel", end);
+  slider.addEventListener("lostpointercapture", end);
+}
+
+function whenVideoNear(frame: HTMLElement, activate: () => void) {
+  const load = () => {
+    observer?.disconnect();
+    frame.removeEventListener("focusin", load);
+    frame.removeEventListener("pointerdown", load, true);
+    activate();
+  };
+
+  const observer =
+    "IntersectionObserver" in window
+      ? new IntersectionObserver(
+          ([entry]) => {
+            if (entry.isIntersecting) load();
+          },
+          { rootMargin: "200px 0px" },
+        )
+      : null;
+  if (!observer) return load();
+  observer.observe(frame);
+  frame.addEventListener("focusin", load);
+  frame.addEventListener("pointerdown", load, true);
+}
 
 function setupVideo(root: HTMLElement) {
   const frame = root.querySelector<HTMLElement>("[data-cv-frame]");
@@ -51,6 +138,14 @@ function setupVideo(root: HTMLElement) {
   let hudTimer = 0;
 
   const isFullscreen = () => document.fullscreenElement === frame;
+  const isPlayerKey = (event: KeyboardEvent) =>
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.shiftKey &&
+    frame.contains(document.activeElement);
 
   const clearHudTimer = () => {
     window.clearTimeout(hudTimer);
@@ -62,7 +157,12 @@ function setupVideo(root: HTMLElement) {
     if (!isFullscreen() || video.paused || video.ended) return;
     if (pointerOnControls || scrubbing || draggingVolume) return;
     hudTimer = window.setTimeout(() => {
-      if (isFullscreen() && !video.paused && !video.ended) {
+      if (
+        isFullscreen() &&
+        !video.paused &&
+        !video.ended &&
+        !controls.querySelector(":focus-visible")
+      ) {
         root.classList.remove("is-hud");
       }
     }, HUD_HIDE_MS);
@@ -88,10 +188,15 @@ function setupVideo(root: HTMLElement) {
     }
   };
 
+  let displayedVolume = -1;
+  let displayedMute: boolean | undefined;
   const syncVolume = () => {
     const muted = video.muted || video.volume === 0;
     const effective = muted ? 0 : video.volume;
     const pct = Math.round(effective * 100);
+    if (pct === displayedVolume && muted === displayedMute) return;
+    displayedVolume = pct;
+    displayedMute = muted;
     root.classList.toggle("is-muted", muted);
     if (muteBtn) {
       muteBtn.setAttribute("aria-label", muted ? labels.unmute : labels.mute);
@@ -112,19 +217,26 @@ function setupVideo(root: HTMLElement) {
     syncVolume();
   };
 
-  const syncTime = () => {
+  const renderTime = (current: number) => {
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
-    const current = video.currentTime || 0;
     const ratio =
       duration > 0 ? Math.min(1, Math.max(0, current / duration)) : 0;
-    scrub.style.setProperty("--cv-progress", `${(ratio * 100).toFixed(2)}%`);
-    scrub.setAttribute("aria-valuemax", String(Math.round(duration)));
-    scrub.setAttribute("aria-valuenow", String(Math.round(current)));
-    scrub.setAttribute(
-      "aria-valuetext",
-      `${formatTime(current)} / ${formatTime(duration)}`,
-    );
-    timeEl.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+    scrub.style.setProperty("--cv-progress", ratio.toFixed(4));
+    const max = String(Math.round(duration));
+    const now = String(Math.round(current));
+    if (scrub.getAttribute("aria-valuemax") !== max)
+      scrub.setAttribute("aria-valuemax", max);
+    if (scrub.getAttribute("aria-valuenow") !== now)
+      scrub.setAttribute("aria-valuenow", now);
+    const text = `${formatTime(current)} / ${formatTime(duration)}`;
+    if (scrub.getAttribute("aria-valuetext") !== text) {
+      scrub.setAttribute("aria-valuetext", text);
+      timeEl.textContent = text;
+    }
+  };
+
+  const syncTime = () => {
+    if (!scrubbing) renderTime(video.currentTime || 0);
   };
 
   const syncBuffered = () => {
@@ -132,7 +244,7 @@ function setupVideo(root: HTMLElement) {
     if (duration <= 0 || video.buffered.length === 0) return;
     const end = video.buffered.end(video.buffered.length - 1);
     const ratio = Math.min(1, Math.max(0, end / duration));
-    scrub.style.setProperty("--cv-buffered", `${(ratio * 100).toFixed(2)}%`);
+    scrub.style.setProperty("--cv-buffered", ratio.toFixed(4));
   };
 
   const getTrack = () => video.textTracks[0];
@@ -216,6 +328,8 @@ function setupVideo(root: HTMLElement) {
       fsBtn.setAttribute("aria-pressed", String(active));
     }
     if (active) {
+      if (!frame.contains(document.activeElement))
+        frame.focus({ preventScroll: true });
       revealHud();
     } else {
       clearHudTimer();
@@ -223,25 +337,32 @@ function setupVideo(root: HTMLElement) {
     }
   };
 
-  const seekFromClientX = (clientX: number) => {
-    const duration = Number.isFinite(video.duration) ? video.duration : 0;
-    if (duration <= 0) return;
-    const rect = scrub.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    video.currentTime = ratio * duration;
-    syncTime();
-  };
-
-  const volumeFromClientX = (clientX: number) => {
-    if (!volSlider) return;
-    const rect = volSlider.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    setVolume((clientX - rect.left) / rect.width);
+  let pendingSeek: number | null = null;
+  let nextPreview = 0;
+  let previewTimer = 0;
+  const flushSeek = (final = false) => {
+    if (pendingSeek === null) return;
+    if (!final) {
+      if (video.seeking || previewTimer) return;
+      const wait = nextPreview - performance.now();
+      if (wait > 0) {
+        previewTimer = window.setTimeout(() => {
+          previewTimer = 0;
+          flushSeek();
+        }, wait);
+        return;
+      }
+    }
+    const target = pendingSeek * video.duration;
+    pendingSeek = null;
+    if (!Number.isFinite(target) || video.currentTime === target) return;
+    video.currentTime = target;
+    nextPreview = performance.now() + PREVIEW_INTERVAL_MS;
   };
 
   stage.addEventListener("click", (event) => {
     if ((event.target as Element).closest("[data-cv-cue]")) return;
+    frame.focus({ preventScroll: true });
     togglePlay();
     revealHud();
   });
@@ -274,37 +395,37 @@ function setupVideo(root: HTMLElement) {
     pointerOnControls = false;
     scheduleHudHide();
   });
+  controls.addEventListener("focusin", revealHud);
+  controls.addEventListener("focusout", scheduleHudHide);
 
   frame.addEventListener("pointermove", revealHud);
   frame.addEventListener("pointerdown", revealHud);
 
-  scrub.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
-    scrubbing = true;
-    clearHudTimer();
-    scrub.classList.add("is-scrubbing");
-    scrub.setPointerCapture(event.pointerId);
-    seekFromClientX(event.clientX);
-  });
-
-  scrub.addEventListener("pointermove", (event) => {
-    if (!scrubbing) return;
-    seekFromClientX(event.clientX);
-  });
-
-  const endScrub = (event: PointerEvent) => {
-    if (!scrubbing) return;
-    scrubbing = false;
-    scrub.classList.remove("is-scrubbing");
-    if (scrub.hasPointerCapture(event.pointerId)) {
-      scrub.releasePointerCapture(event.pointerId);
-    }
-    scheduleHudHide();
-  };
-  scrub.addEventListener("pointerup", endScrub);
-  scrub.addEventListener("pointercancel", endScrub);
+  bindSlider(
+    scrub,
+    (active) => {
+      scrubbing = active;
+      scrub.classList.toggle("is-scrubbing", active);
+      if (active) {
+        clearHudTimer();
+        return;
+      }
+      window.clearTimeout(previewTimer);
+      previewTimer = nextPreview = 0;
+      pendingSeek = null;
+      syncTime();
+      scheduleHudHide();
+    },
+    (ratio, final) => {
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+      if (!final) renderTime(ratio * video.duration);
+      pendingSeek = ratio;
+      flushSeek(final);
+    },
+  );
 
   scrub.addEventListener("keydown", (event) => {
+    if (!isPlayerKey(event)) return;
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     if (duration <= 0) return;
     if (event.key === "ArrowLeft") {
@@ -323,33 +444,19 @@ function setupVideo(root: HTMLElement) {
   });
 
   if (volSlider && volumeWrap) {
-    volSlider.addEventListener("pointerdown", (event) => {
-      if (event.button !== 0) return;
-      draggingVolume = true;
-      clearHudTimer();
-      volumeWrap.classList.add("is-adjusting");
-      volSlider.setPointerCapture(event.pointerId);
-      volumeFromClientX(event.clientX);
-    });
-
-    volSlider.addEventListener("pointermove", (event) => {
-      if (!draggingVolume) return;
-      volumeFromClientX(event.clientX);
-    });
-
-    const endVolume = (event: PointerEvent) => {
-      if (!draggingVolume) return;
-      draggingVolume = false;
-      volumeWrap.classList.remove("is-adjusting");
-      if (volSlider.hasPointerCapture(event.pointerId)) {
-        volSlider.releasePointerCapture(event.pointerId);
-      }
-      scheduleHudHide();
-    };
-    volSlider.addEventListener("pointerup", endVolume);
-    volSlider.addEventListener("pointercancel", endVolume);
+    bindSlider(
+      volSlider,
+      (active) => {
+        draggingVolume = active;
+        volumeWrap.classList.toggle("is-adjusting", active);
+        if (active) clearHudTimer();
+        else scheduleHudHide();
+      },
+      setVolume,
+    );
 
     volSlider.addEventListener("keydown", (event) => {
+      if (!isPlayerKey(event)) return;
       const current = video.muted ? 0 : video.volume;
       if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
         event.preventDefault();
@@ -369,20 +476,22 @@ function setupVideo(root: HTMLElement) {
 
   frame.addEventListener("keydown", (event) => {
     revealHud();
+    if (!isPlayerKey(event)) return;
     const target = event.target as HTMLElement;
     const onControl = target.closest("button, [role='slider']");
-    if ((event.key === " " || event.key === "k") && !onControl) {
+    const key = event.key.toLowerCase();
+    if ((key === " " || key === "k") && !onControl) {
       event.preventDefault();
-      togglePlay();
-    } else if (event.key === "m" || event.key === "M") {
+      if (!event.repeat) togglePlay();
+    } else if (key === "m") {
       event.preventDefault();
-      toggleMute();
-    } else if ((event.key === "c" || event.key === "C") && ccBtn) {
+      if (!event.repeat) toggleMute();
+    } else if (key === "c" && ccBtn) {
       event.preventDefault();
-      toggleCaptions();
-    } else if ((event.key === "f" || event.key === "F") && fsBtn) {
+      if (!event.repeat) toggleCaptions();
+    } else if (key === "f" && fsBtn) {
       event.preventDefault();
-      toggleFullscreen();
+      if (!event.repeat) toggleFullscreen();
     }
   });
 
@@ -397,6 +506,7 @@ function setupVideo(root: HTMLElement) {
   });
   video.addEventListener("timeupdate", syncTime);
   video.addEventListener("seeked", () => {
+    flushSeek();
     syncTime();
     syncCue();
   });
@@ -412,8 +522,12 @@ function setupVideo(root: HTMLElement) {
   syncVolume();
   syncTime();
   syncBuffered();
-  syncTrackMode();
   syncFullscreen();
+  whenVideoNear(frame, () => {
+    if (video.dataset.poster) video.poster = video.dataset.poster;
+    video.preload = "metadata";
+    syncTrackMode();
+  });
 }
 
 export function initContentVideos() {

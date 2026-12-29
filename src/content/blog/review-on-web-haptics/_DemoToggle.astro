@@ -1,0 +1,40 @@
+---
+interface Props {
+  options: string[];
+  choice: number;
+}
+
+const { options, choice } = Astro.props;
+---
+
+<div class="solution-inline__controls">
+  <div class="solution-toggle" data-demo-toggle>
+    {
+      options.map((label, i) => (
+        <button class:list={{ "is-active": i === choice }}>{label}</button>
+      ))
+    }
+    <span class="solution-control__value">{options[choice]}</span>
+  </div>
+</div>
+
+<script>
+  import { TICK } from "../../../haptics";
+  import { haptics } from "./_haptics";
+
+  for (const toggle of document.querySelectorAll("[data-demo-toggle]")) {
+    const demo = toggle.closest<HTMLElement>("[data-choice]")!;
+    const value = toggle.querySelector(".solution-control__value")!;
+    const buttons = toggle.querySelectorAll("button");
+
+    buttons.forEach((button, choice) => {
+      button.addEventListener("click", () => {
+        void haptics.trigger(TICK);
+        demo.dataset.choice = String(choice);
+        value.textContent = button.textContent;
+        for (const other of buttons)
+          other.classList.toggle("is-active", other === button);
+      });
+    });
+  }
+</script>

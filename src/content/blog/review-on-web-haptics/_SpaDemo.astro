@@ -1,0 +1,83 @@
+---
+const routes = ["Feed", "Profile", "Settings"];
+---
+
+<section class="solutions-inline" aria-label="SPA demo" data-spa-demo>
+  <div class="spa-preview">
+    <div class="spa-preview__tabs" role="tablist">
+      {
+        routes.map((route, i) => (
+          <button
+            class:list={["spa-preview__tab", { "is-active": i === 0 }]}
+            role="tab"
+            aria-selected={i === 0 ? "true" : "false"}
+          >
+            {route}
+          </button>
+        ))
+      }
+    </div>
+    <div class="spa-preview__panel" role="tabpanel">
+      <div class="spa-preview__panel-header">
+        <span class="spa-preview__route">{routes[0]}</span>
+        <button class="spa-preview__back" disabled>Back</button>
+      </div>
+      <p class="spa-preview__copy">
+        This view has its own state counter stored in memory.
+      </p>
+      <div class="spa-preview__counter">
+        <strong>0</strong>
+        <button>Increment</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { CONFIRM, KEYPRESS } from "../../../haptics";
+  import { haptics } from "./_haptics";
+
+  const demo = document.querySelector("[data-spa-demo]")!;
+  const tabs = [...demo.querySelectorAll(".spa-preview__tab")];
+  const title = demo.querySelector(".spa-preview__route")!;
+  const back = demo.querySelector<HTMLButtonElement>(".spa-preview__back")!;
+  const count = demo.querySelector(".spa-preview__counter strong")!;
+  const increment = demo.querySelector(".spa-preview__counter button")!;
+
+  const counters = tabs.map(() => 0);
+  const visited = [0];
+  const current = () => visited[visited.length - 1];
+
+  const show = () => {
+    tabs.forEach((tab, i) => {
+      tab.classList.toggle("is-active", i === current());
+      tab.ariaSelected = String(i === current());
+    });
+    title.textContent = tabs[current()].textContent;
+    count.textContent = String(counters[current()]);
+    back.disabled = visited.length === 1;
+  };
+
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => {
+      void haptics.trigger(KEYPRESS);
+      if (current() !== i) visited.push(i);
+      show();
+    });
+  });
+
+  back.addEventListener("click", () => {
+    if (visited.length === 1) return;
+    void haptics.trigger(KEYPRESS);
+    visited.pop();
+    show();
+  });
+
+  increment.addEventListener("click", () => {
+    void haptics.trigger(CONFIRM);
+    counters[current()]++;
+    show();
+  });
+
+  show();
+</script>

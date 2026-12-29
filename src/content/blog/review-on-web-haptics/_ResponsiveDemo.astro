@@ -1,0 +1,28 @@
+---
+import DemoToggle from "./_DemoToggle.astro";
+---
+
+<section
+  class="solutions-inline"
+  aria-label="Responsive web design demo"
+  data-choice="0"
+>
+  <DemoToggle options={["Phone", "Desktop"]} choice={0} />
+  <div class="responsive-preview" aria-live="polite">
+    <div class="responsive-preview__frame">
+      <div class="responsive-preview__grid">
+        <div
+          class="responsive-preview__block responsive-preview__block--accent"
+        >
+          Sidebar
+        </div>
+        <div class="responsive-preview__block">Main content</div>
+      </div>
+    </div>
+    <div class="responsive-preview__legend">
+      <span class="legend-chip">.page</span>
+      <span class="legend-chip">.layout</span>
+      <span class="legend-note">1 column → 2 columns at 768px</span>
+    </div>
+  </div>
+</section>

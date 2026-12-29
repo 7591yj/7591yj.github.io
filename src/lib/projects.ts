@@ -1,3 +1,4 @@
+import { projectLinkLabel } from "./projectLinks";
 import type { ProjectEntry } from "./content";
 import type { ProjectStatus } from "../types";
 import type { useTranslations } from "../i18n/ui";
@@ -31,4 +32,29 @@ export function sortProjects(entries: ProjectEntry[]): ProjectEntry[] {
       b.data.year - a.data.year ||
       Number(!!b.data.thumbnail) - Number(!!a.data.thumbnail),
   );
+}
+
+export function projectMeta(t: T, data: ProjectEntry["data"]) {
+  const { role, link, links = [], status } = data;
+  const projectLinks = [
+    ...(link ? [{ label: projectLinkLabel(link), href: link }] : []),
+    ...links.map(({ label, href }) => ({
+      label: projectLinkLabel(href, label),
+      href,
+    })),
+  ];
+
+  return [
+    { label: t("meta.year"), value: yearLabel(data) },
+    { label: t("meta.status"), value: statusLabel(t, status) },
+    ...(role ? [{ label: t("meta.role"), value: role }] : []),
+    ...(projectLinks.length > 0
+      ? [
+          {
+            label: t(projectLinks.length > 1 ? "meta.links" : "meta.link"),
+            links: projectLinks,
+          },
+        ]
+      : []),
+  ];
 }

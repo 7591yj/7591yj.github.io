@@ -1,0 +1,29 @@
+<aside
+  class="haptics-notice"
+  role="note"
+  aria-live="polite"
+  data-sound-notice
+  hidden
+>
+  <p>If you can’t feel the vibrations, try the sound effects.</p>
+  <label class="haptics-notice__toggle">
+    <input type="checkbox" />
+    <span>Play sounds instead</span>
+  </label>
+</aside>
+
+<script>
+  import { haptics, setSound, soundOnLoad } from "./_haptics";
+
+  const notice = document.querySelector<HTMLElement>("[data-sound-notice]");
+  const toggle = notice?.querySelector("input");
+
+  if (notice && toggle && !navigator.maxTouchPoints) {
+    toggle.checked = soundOnLoad;
+    notice.hidden = false;
+    toggle.addEventListener("change", () => {
+      setSound(toggle.checked);
+      if (toggle.checked) void haptics.trigger("nudge");
+    });
+  }
+</script>

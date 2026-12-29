@@ -49,8 +49,30 @@
   color: var(--color-text-secondary);
 }
 
-.term__cursor {
-  display: inline-block;
+.term__command {
+  position: relative;
+}
+
+.term__typed {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+
+@media screen {
+  .term.is-typing .term__full,
+  .term.is-typing .term__output {
+    opacity: 0;
+    user-select: none;
+  }
+
+  .term.is-typing .term__typed {
+    display: block;
+  }
+}
+
+.term__typed::after {
+  content: "▋";
   color: var(--color-accent);
   animation: blink 1s step-end infinite;
 }
@@ -62,19 +84,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .term__cursor {
+  .term__typed::after {
     animation: none;
   }
 }
 
 .term__output {
-  display: none;
   margin-top: 0.6rem;
   color: var(--color-text-secondary);
 }
 
-.term__output.is-visible {
-  display: block;
+.term[data-ready]:not(.is-typing) .term__output {
   animation: term-out 0.45s var(--ease-out-quart);
 }
 
@@ -86,7 +106,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .term__output.is-visible {
+  .term[data-ready]:not(.is-typing) .term__output {
     animation: none;
   }
 }

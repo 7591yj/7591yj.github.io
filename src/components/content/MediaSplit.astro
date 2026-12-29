@@ -1,4 +1,6 @@
 ---
+import ArticleImage from "./ArticleImage.astro";
+
 interface Props {
   src: string;
   alt?: string;
@@ -14,13 +16,14 @@ const { src, alt = "", caption, ratio = "text-wide" } = Astro.props;
     <slot />
   </div>
   <figure class="media-split__figure">
-    <img
-      src={src}
-      alt={alt}
-      class="media-split__img"
-      loading="lazy"
-      decoding="async"
-    />
+    <a href={src}>
+      <ArticleImage
+        src={src}
+        sizes="auto, (min-width: 860px) 45vw, 100vw"
+        alt={alt}
+        class="media-split__img"
+      />
+    </a>
     {caption && <figcaption class="media-split__caption">{caption}</figcaption>}
   </figure>
 </div>
@@ -53,6 +56,11 @@ const { src, alt = "", caption, ratio = "text-wide" } = Astro.props;
 
   :global(.prose) .media-split__figure {
     margin: 0;
+  }
+
+  .media-split__figure a {
+    display: block;
+    cursor: zoom-in;
   }
 
   .media-split__img {

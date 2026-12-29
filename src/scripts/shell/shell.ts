@@ -1,25 +1,26 @@
+import "../prefetch";
 import { initTheme, watchSystemPreference } from "../theme";
 import { onPointerChange } from "../pointer";
+import { reveal } from "./reveal";
 import "../cursor";
+
+const TOKYO_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 watchSystemPreference();
 initTheme();
 
 const clock = document.querySelector<HTMLTimeElement>("[data-shell-clock]");
 if (clock) {
-  const fmt = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Tokyo",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  const tick = () => (clock.textContent = fmt.format(new Date()));
+  const tick = () =>
+    (clock.textContent = new Date(Date.now() + TOKYO_OFFSET_MS)
+      .toISOString()
+      .slice(11, 16));
   tick();
   window.setInterval(tick, 15_000);
 }
 
-if (document.querySelector("[data-reveal], [data-split]")) {
-  void import("./reveal.ts");
-}
+if (document.documentElement.classList.contains("js-motion"))
+  window.whenActive(reveal);
 
 void import("./logo.ts");
 

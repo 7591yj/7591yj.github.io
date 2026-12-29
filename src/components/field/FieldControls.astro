@@ -62,9 +62,8 @@ const { part, labels } = Astro.props;
 }
 
 <script is:inline>
-  (function () {
-    // Short landscape sizes against the dock, which exists only now.
-    if (window.fitField) window.fitField();
+  if (window.fitField) window.fitField();
+  window.whenActive(function () {
     // field.ts saves the view; restore it before first paint.
     let view;
     try {
@@ -78,7 +77,7 @@ const { part, labels } = Astro.props;
     document.documentElement.classList.remove("shell-fixed");
     for (const btn of document.querySelectorAll("[data-view-btn]"))
       btn.setAttribute("aria-pressed", String(btn.dataset.viewBtn === "list"));
-  })();
+  });
 </script>
 
 <style>

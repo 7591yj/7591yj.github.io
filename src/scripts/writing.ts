@@ -1,4 +1,4 @@
-import { gsap, reducedMotion } from "./motion/core";
+import { previewPosition } from "./motion/previewPosition";
 import { onPointerChange } from "./pointer";
 
 const list = document.querySelector<HTMLElement>("[data-writing-list]");
@@ -11,13 +11,20 @@ if (list && preview) {
   ))
     plates.set(tpl.dataset.plateTpl!, tpl);
 
-  const still = reducedMotion();
-  const toX = gsap.quickTo(preview, "x", { duration: 0.6, ease: "power3" });
-  const toY = gsap.quickTo(preview, "y", { duration: 0.6, ease: "power3" });
-  const toR = gsap.quickTo(preview, "rotation", {
-    duration: 0.8,
-    ease: "power3",
-  });
+  const place = previewPosition(preview, 96, 32);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let upright = 0;
+  const position = (event: PointerEvent, lean = 0) => {
+    const { x, y } = place(event.clientX, event.clientY);
+    const move = (angle: number) => {
+      const pose = still ? "" : `rotate(${angle}deg)`;
+      preview.style.transform = `translate(${x}px, ${y}px) ${pose}`;
+    };
+    window.clearTimeout(upright);
+    move(lean);
+    if (lean) upright = window.setTimeout(move, 90, 0);
+  };
+
   let lastX = 0;
   let current = "";
 
@@ -32,8 +39,13 @@ if (list && preview) {
       current = id;
       preview.replaceChildren(plates.get(id)!.content.cloneNode(true));
     }
-    if (!preview.classList.contains("is-visible"))
-      gsap.set(preview, { x: event.clientX, y: event.clientY });
+    if (!preview.classList.contains("is-visible")) {
+      lastX = event.clientX;
+      preview.style.setProperty("--follow", "0ms");
+      position(event);
+      void preview.offsetWidth;
+      preview.style.removeProperty("--follow");
+    }
     preview.classList.add("is-visible");
   });
 
@@ -44,20 +56,15 @@ if (list && preview) {
   });
 
   list.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse") return;
-    toX(event.clientX);
-    toY(event.clientY);
-    if (!still) {
-      const lean = gsap.utils.clamp(-12, 12, (event.clientX - lastX) * 0.6);
-      toR(lean);
-    }
+    if (
+      event.pointerType !== "mouse" ||
+      !preview.classList.contains("is-visible")
+    )
+      return;
+    const lean = (event.clientX - lastX) * 0.6;
+    position(event, Math.max(-12, Math.min(lean, 12)));
     lastX = event.clientX;
   });
-
-  list.addEventListener(
-    "pointermove",
-    debounce(() => toR(0), 90),
-  );
 
   onPointerChange((mouse) => {
     if (!mouse) preview.classList.remove("is-visible");
@@ -67,22 +74,20 @@ if (list && preview) {
     const link = (event.target as Element).closest<HTMLElement>(
       "a[data-plate]",
     );
-    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!link) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return;
+    clearTitles();
     link.querySelector<HTMLElement>(".w-title")!.style.viewTransitionName =
       "hero-title";
   });
 
   window.addEventListener("pageshow", (event) => {
-    if (!event.persisted) return;
-    for (const title of list.querySelectorAll<HTMLElement>(".w-title"))
-      title.style.viewTransitionName = "";
+    if (event.persisted) clearTitles();
   });
-}
 
-function debounce(fn: () => void, ms: number) {
-  let id = 0;
-  return () => {
-    window.clearTimeout(id);
-    id = window.setTimeout(fn, ms);
-  };
+  function clearTitles() {
+    for (const title of list!.querySelectorAll<HTMLElement>(".w-title"))
+      title.style.viewTransitionName = "";
+  }
 }

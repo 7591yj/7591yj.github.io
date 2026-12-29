@@ -1,5 +1,6 @@
 const THEME_KEY = "theme";
 let isWatchingSystemPreference = false;
+let unsavedTheme: ThemePreference | undefined;
 
 export type Theme = "light" | "dark";
 type ThemePreference = Theme | "system";
@@ -22,32 +23,37 @@ function getSystemPreference(): Theme {
 
 function getStoredTheme(): ThemePreference | null {
   if (typeof window === "undefined") return null;
-  const stored = localStorage.getItem(THEME_KEY) as ThemePreference | null;
-  return stored;
+  if (unsavedTheme) return unsavedTheme;
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    return stored === "light" || stored === "dark" ? stored : null;
+  } catch {
+    return null;
+  }
 }
-
-type TypedTransitionStarter = (options: {
-  update: () => void;
-  types: string[];
-}) => ViewTransition;
 
 function applyTheme(theme: Theme): void {
   const root = document.documentElement;
   if (root.getAttribute("data-theme") === theme) return;
 
   const update = () => root.setAttribute("data-theme", theme);
-  if (!document.startViewTransition) {
+  if (
+    !document.startViewTransition ||
+    !CSS.supports("selector(:active-view-transition-type(theme))") ||
+    root.matches(":active-view-transition") ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
     update();
     return;
   }
-  try {
-    (document.startViewTransition as unknown as TypedTransitionStarter).call(
-      document,
-      { update, types: ["theme"] },
-    );
-  } catch {
-    document.startViewTransition(update);
-  }
+  const transition = document.startViewTransition({
+    types: ["theme"],
+    update() {
+      transition.types.add("theme-reveal");
+      update();
+    },
+  });
+  void transition.ready.catch(() => undefined);
 }
 
 export function initTheme(): void {
@@ -57,13 +63,14 @@ export function initTheme(): void {
 }
 
 function setTheme(preference: ThemePreference): void {
-  if (preference === "system") {
-    localStorage.removeItem(THEME_KEY);
-    applyTheme(getSystemPreference());
-  } else {
-    localStorage.setItem(THEME_KEY, preference);
-    applyTheme(preference);
+  try {
+    if (preference === "system") localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, preference);
+    unsavedTheme = undefined;
+  } catch {
+    unsavedTheme = preference;
   }
+  applyTheme(preference === "system" ? getSystemPreference() : preference);
 }
 
 export function getCurrentTheme(): Theme {

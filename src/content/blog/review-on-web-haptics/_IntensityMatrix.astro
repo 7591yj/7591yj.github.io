@@ -1,0 +1,77 @@
+---
+import { describeIntensity, WINDOW_MS } from "./_intensity";
+
+const initial = 0.7;
+const { value, on, off, interval, bars, ticks } = describeIntensity(initial);
+---
+
+<section
+  class="solutions-inline intensity-matrix"
+  aria-label="Intensity implementation comparison"
+  data-intensity-demo
+>
+  <div class="intensity-matrix__slider-row">
+    <label for="intensity-slider" class="intensity-matrix__label">
+      intensity
+    </label>
+    <input
+      id="intensity-slider"
+      type="range"
+      min="0"
+      max="1"
+      step="0.01"
+      value={initial}
+      class="intensity-matrix__slider"
+    />
+    <span class="intensity-matrix__value" data-part="value">{value}</span>
+  </div>
+  <div class="intensity-matrix__rows">
+    <div class="intensity-matrix__row">
+      <div class="intensity-matrix__meta">
+        <span class="intensity-matrix__platform">Android</span>
+        <span class="intensity-matrix__detail">
+          PWM · on <strong data-part="on">{on}</strong>ms / off{" "}
+          <strong data-part="off">{off}</strong>ms
+        </span>
+      </div>
+      <div
+        class="intensity-track"
+        aria-hidden="true"
+        data-part="bars"
+        set:html={bars}
+      />
+    </div>
+    <div class="intensity-matrix__row">
+      <div class="intensity-matrix__meta">
+        <span class="intensity-matrix__platform">iOS</span>
+        <span class="intensity-matrix__detail">
+          click freq · interval <strong data-part="interval">{interval}</strong
+          >ms
+        </span>
+      </div>
+      <div
+        class="intensity-track"
+        aria-hidden="true"
+        data-part="ticks"
+        set:html={ticks}
+      />
+    </div>
+  </div>
+  <p class="intensity-matrix__legend">{WINDOW_MS}ms window</p>
+</section>
+
+<script>
+  import { describeIntensity } from "./_intensity";
+
+  const demo = document.querySelector("[data-intensity-demo]")!;
+  const slider = demo.querySelector("input")!;
+
+  const show = () => {
+    const parts = describeIntensity(slider.valueAsNumber);
+    for (const [part, html] of Object.entries(parts))
+      demo.querySelector(`[data-part="${part}"]`)!.innerHTML = html;
+  };
+
+  slider.addEventListener("input", show);
+  show();
+</script>

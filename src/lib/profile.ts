@@ -205,7 +205,7 @@ const ja: Profile = {
   statement: [
     { text: "また" },
     { text: "使いたくなる", em: true },
-    { text: "ものをつくり続けたい。" },
+    { text: "\u200bものを\u200bつくり続けたい。" },
   ],
   facts: [
     { label: "氏名", value: "金 栄鎮 (KIM YEONGJIN)" },
