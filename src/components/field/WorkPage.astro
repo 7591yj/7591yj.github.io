@@ -3,10 +3,16 @@ import type { ImageMetadata } from "astro";
 import { getImage } from "astro:assets";
 import Shell from "../../layouts/Shell.astro";
 import Field, { type FieldItem } from "./Field.astro";
+import EntryHero from "../content/EntryHero.astro";
 import FieldControls from "./FieldControls.astro";
 import { getProjects } from "../../lib/content";
 import { previewImage } from "../../lib/preview";
-import { sortProjects, statusLabel, yearLabel } from "../../lib/projects";
+import {
+  projectMeta,
+  sortProjects,
+  statusLabel,
+  yearLabel,
+} from "../../lib/projects";
 import { useTranslations, type Locale } from "../../i18n/ui";
 
 interface Props {
@@ -21,19 +27,19 @@ const plate = async (src: ImageMetadata | string) => {
     src,
     width: 320,
     height: 320,
-    densities: [1, 2],
+    widths: [320, 480, 640],
     fit: "cover",
   });
   return {
     src: card.src,
     srcset: card.srcSet.attribute,
-    full: typeof src === "string" ? src : src.src,
     preview: await previewImage(src),
   };
 };
 
+const projects = sortProjects(await getProjects(locale));
 const items: FieldItem[] = await Promise.all(
-  sortProjects(await getProjects(locale)).map(async ({ slug, url, data }) => {
+  projects.map(async ({ slug, url, data }) => {
     const image = data.thumbnail;
     return {
       id: `project-${slug}`,
@@ -71,5 +77,22 @@ const controls = {
       }}
     />
   </main>
+  {
+    projects.map(
+      ({ data }, i) =>
+        data.thumbnail && (
+          <template data-project-hero={i}>
+            <EntryHero
+              headingTitle={data.title}
+              subtitle={data.subtitle}
+              image={data.thumbnail}
+              meta={projectMeta(t, data)}
+              tags={data.tags}
+              tagsLabel={t("meta.tags")}
+            />
+          </template>
+        ),
+    )
+  }
   <FieldControls slot="dock-start" part="view" labels={controls} />
 </Shell>

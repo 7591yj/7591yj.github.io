@@ -1,34 +1,23 @@
-import { useEffect, useRef } from "react";
 import { WebHaptics } from "web-haptics";
 
-export const SOUND_KEY = "web-haptics:sound-fallback";
+const KEY = "web-haptics:sound-fallback";
 
-export function useHaptics() {
-  const ref = useRef<WebHaptics | null>(null);
+const storedSound = () => {
+  try {
+    return localStorage.getItem(KEY) === "on";
+  } catch {
+    return false;
+  }
+};
 
-  useEffect(() => {
-    // debug is the library's audio fallback mechanism, not actual debugging
-    const instance = new WebHaptics({
-      debug: localStorage.getItem(SOUND_KEY) === "on",
-      showSwitch: false,
-    });
-    ref.current = instance;
+export const soundOnLoad = storedSound();
+export const haptics = new WebHaptics({ debug: soundOnLoad });
 
-    // syncs when HapticsNotice writes data-sound-fallback on toggle
-    const observer = new MutationObserver(() =>
-      instance.setDebug(localStorage.getItem(SOUND_KEY) === "on"),
-    );
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-sound-fallback"],
-    });
-
-    return () => {
-      observer.disconnect();
-      instance.destroy();
-      ref.current = null;
-    };
-  }, []);
-
-  return ref;
+export function setSound(on: boolean) {
+  haptics.setDebug(on);
+  try {
+    localStorage.setItem(KEY, on ? "on" : "off");
+  } catch {
+    return;
+  }
 }

@@ -1,6 +1,7 @@
 ---
 import { Font } from "astro:assets";
-import { AUTHOR } from "../../consts";
+import { AUTHOR, NOT_PREFETCHED } from "../../consts";
+import DevToolbarStyles from "./DevToolbarStyles.astro";
 import SocialMeta from "./SocialMeta.astro";
 
 interface Props {
@@ -22,10 +23,29 @@ const {
   jsonLd,
   robotsContent,
 } = Astro.props;
+
+const where = {
+  and: [
+    { href_matches: "/*" },
+    { not: { href_matches: Astro.url.pathname } },
+    { not: { selector_matches: NOT_PREFETCHED } },
+  ],
+};
+const speculation = {
+  prefetch: [{ where, eagerness: "eager" }],
+  prerender: [{ where, eagerness: "moderate" }],
+};
 ---
 
 <head>
   <meta charset="UTF-8" />
+  <style is:inline>
+    @view-transition {
+      navigation: auto;
+      types: page;
+    }
+  </style>
+  {import.meta.env.DEV && <DevToolbarStyles />}
   <meta name="viewport" content="width=device-width" />
   <Font
     cssVariable="--font-archivo"
@@ -58,45 +78,94 @@ const {
 
   {robotsContent && <meta name="robots" content={robotsContent} />}
 
+  <script
+    is:inline
+    type="speculationrules"
+    set:html={JSON.stringify(speculation)}
+  />
   <script is:inline>
     (function () {
-      const KEY = "nav-dot";
-      function pill() {
-        const dot = document.querySelector(".shell-nav__dot");
-        const nav = dot && dot.closest(".shell-nav");
-        return (
-          dot && {
-            dot: dot.getBoundingClientRect(),
-            nav: nav.getBoundingClientRect(),
+      window.whenActive = function (run) {
+        if (!document.prerendering) return run();
+        document.addEventListener("prerenderingchange", run, { once: true });
+      };
+      if (document.prerendering)
+        window.whenActive(function () {
+          for (const animation of document.getAnimations()) {
+            if (animation.timeline !== document.timeline) continue;
+            animation.cancel();
+            animation.play();
           }
-        );
+        });
+      const html = document.documentElement;
+      const landing = html.hasAttribute("data-landing");
+      const activation = window.navigation?.activation;
+      const source = activation ? activation.from?.url : document.referrer;
+      const previous = source ? new URL(source) : null;
+      const type =
+        activation?.navigationType ??
+        performance.getEntriesByType("navigation")[0]?.type;
+      if (
+        landing &&
+        previous?.origin === location.origin &&
+        type !== "reload"
+      ) {
+        html.classList.add("from-shell");
+        if (type !== "traverse" && type !== "back_forward")
+          html.dataset.pillFrom = previous.pathname;
       }
       addEventListener("pageswap", function (event) {
-        try {
-          const p = event.viewTransition && pill();
-          if (p) {
-            sessionStorage.setItem(
-              KEY,
-              JSON.stringify({ x: p.dot.left - p.nav.left, w: p.dot.width }),
-            );
-          } else {
-            sessionStorage.removeItem(KEY);
-          }
-        } catch {
-          return;
+        const transition = event.viewTransition;
+        const next = event.activation?.entry?.url;
+        if (!transition || !next) return;
+        const target = new URL(next);
+        if (
+          event.activation.navigationType === "traverse" ||
+          target.hash ||
+          Array.from(document.querySelectorAll(".shell-nav a")).some(
+            (link) => link.pathname === target.pathname,
+          )
+        ) {
+          transition.ready.catch(() => {});
+          transition.skipTransition();
         }
       });
+      if (
+        navigator.vendor.indexOf("Apple") === 0 &&
+        ["reload", "traverse", "back_forward"].includes(type)
+      ) {
+        html.classList.add("restoring");
+        document.addEventListener(
+          "readystatechange",
+          function () {
+            const show = function () {
+              html.classList.remove("restoring");
+            };
+            requestAnimationFrame(show);
+            setTimeout(show, 200);
+          },
+          { once: true },
+        );
+      }
       let revealed;
       window.pageReveal = new Promise(function (resolve) {
         revealed = resolve;
       });
       if (!("onpagereveal" in window)) revealed(null);
       addEventListener("pagereveal", function (event) {
-        revealed(event.viewTransition);
         const arriving = event.viewTransition;
-        // WebKit may flatten the stack or stall; Field.astro hides it meanwhile.
+        arriving?.ready.catch(() => {});
+        const traversing =
+          window.navigation?.activation?.navigationType === "traverse" ||
+          type === "back_forward";
+        if (landing || traversing || location.hash) {
+          arriving?.skipTransition();
+          revealed(null);
+          return;
+        }
+        revealed(arriving);
+        arriving?.types?.add("page-arrival");
         if (arriving && navigator.vendor.indexOf("Apple") === 0) {
-          const html = document.documentElement;
           html.classList.add("webkit-arriving");
           const limit = setTimeout(function () {
             arriving.skipTransition();
@@ -106,61 +175,18 @@ const {
             html.classList.remove("webkit-arriving");
           });
         }
-        let from;
-        try {
-          from = JSON.parse(sessionStorage.getItem(KEY));
-          sessionStorage.removeItem(KEY);
-        } catch {
-          return;
-        }
-        const vt = event.viewTransition;
-        if (!vt || !from) return;
-        vt.ready.then(function () {
-          const p = pill();
-          const group = "::view-transition-group(shell-nav-dot)";
-          if (!p) {
-            // shell.css paints this group even without an active tab.
-            document.documentElement.animate(
-              { opacity: [0, 0] },
-              { duration: 1e5, pseudoElement: group },
-            );
-            return;
-          }
-          if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-          const y = p.dot.top;
-          const ease = getComputedStyle(document.documentElement)
-            .getPropertyValue("--ease-out-expo")
-            .trim();
-          // shell.css pins the transform origin while this stretches the pill.
-          const scale = from.w / p.dot.width;
-          document.documentElement.animate(
-            {
-              transform: [
-                "translate(" +
-                  (p.nav.left + from.x) +
-                  "px, " +
-                  y +
-                  "px) scaleX(" +
-                  scale +
-                  ")",
-                "translate(" + p.dot.left + "px, " + y + "px) scaleX(1)",
-              ],
-            },
-            {
-              duration: 520,
-              easing: ease || "cubic-bezier(0.16, 1, 0.3, 1)",
-              fill: "both",
-              pseudoElement: group,
-            },
-          );
-        });
       });
     })();
   </script>
   <script is:inline>
     (function () {
       function resolveTheme() {
-        const stored = localStorage.getItem("theme");
+        let stored;
+        try {
+          stored = localStorage.getItem("theme");
+        } catch {
+          stored = null;
+        }
         const systemDark = window.matchMedia(
           "(prefers-color-scheme: dark)",
         ).matches;
@@ -171,27 +197,40 @@ const {
           : stored;
       }
       document.documentElement.setAttribute("data-theme", resolveTheme());
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (
+        !document.documentElement.classList.contains("from-shell") &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
         document.documentElement.classList.add("js-motion");
       }
       document.addEventListener("astro:after-swap", function () {
         document.documentElement.setAttribute("data-theme", resolveTheme());
       });
-      try {
-        const arrive = sessionStorage.getItem("arrive");
-        if (arrive) {
-          sessionStorage.removeItem("arrive");
-          document.documentElement.classList.add("arrive-dive");
-          if (arrive === "exact") {
-            // field.ts has already placed the plate and text.
-            window.addEventListener("pagereveal", function (event) {
-              if (event.viewTransition) event.viewTransition.skipTransition();
-            });
-          }
-        }
-      } catch {
-        return;
+      function syncTheme() {
+        document.documentElement.setAttribute("data-theme", resolveTheme());
+        for (const animation of document.getAnimations())
+          if (animation instanceof CSSTransition) animation.finish();
       }
+      if (document.prerendering) window.whenActive(syncTheme);
+      addEventListener("pageshow", (event) => event.persisted && syncTheme());
+      window.whenActive(function () {
+        try {
+          const arrive = sessionStorage.getItem("arrive");
+          if (arrive) {
+            sessionStorage.removeItem("arrive");
+            document.documentElement.classList.add("arrive-dive");
+            if (arrive === "exact") {
+              window.addEventListener(
+                "pagereveal",
+                (event) => event.viewTransition?.skipTransition(),
+                { once: true },
+              );
+            }
+          }
+        } catch {
+          return;
+        }
+      });
     })();
   </script>
 </head>

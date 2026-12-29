@@ -47,6 +47,7 @@ export default {
           "variant",
           "apply",
           "reference",
+          "source",
         ],
       },
     ],

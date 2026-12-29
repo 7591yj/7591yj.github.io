@@ -18,7 +18,7 @@ const {
 } = Astro.props;
 ---
 
-<div class="term" data-command={command}>
+<div class="term">
   <div class="term__bar">
     <span class="term__title">{user}@{host}: {path}</span>
   </div>
@@ -29,7 +29,10 @@ const {
           >{path}</span
         >$&nbsp;
       </span>
-      <span class="term__typed"></span><span class="term__cursor">▋</span>
+      <span class="term__command">
+        <span class="term__full">{command}</span>
+        <span class="term__typed" aria-hidden="true"></span>
+      </span>
     </div>
     {
       output.length > 0 && (

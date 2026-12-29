@@ -21,10 +21,10 @@ const t = useTranslations(locale);
       </p>
       <h1 class="display error__code" data-error-code>{code}</h1>
     </header>
-    <div class="error__details" data-reveal>
+    <div class="error__details" data-reveal style="--order: 1">
       <p class="error__message">{t(`${code}.message` as const)}</p>
     </div>
-    <footer class="error__foot" data-reveal>
+    <footer class="error__foot" data-reveal style="--order: 2">
       <a href={getRelativeLocaleUrl(locale, "/")}>← {t("shell.backWork")}</a>
     </footer>
   </main>

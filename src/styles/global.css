@@ -1,11 +1,11 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "./tokens.css";
-@import "./prose.css";
-@import "./content.css";
+
+@source "../**/*.{astro,mdx}";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-@theme {
+@theme static {
   --font-display:
     var(--font-archivo), var(--font-noto-sans-jp), -apple-system,
     BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans",
@@ -17,36 +17,43 @@
     "SFMono-Regular", Menlo, monospace;
 }
 
-/* shell.css handles page navigation; theme.ts starts typed theme swaps. */
-@view-transition {
-  navigation: auto;
-  types: page;
-}
-
 /* Capture the themed UI with its backdrop in the root's circle reveal. */
 html:active-view-transition-type(theme)
   :not(.shell-cursor, .shell-cursor-trail) {
   view-transition-name: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html:active-view-transition-type(theme) {
-    &::view-transition-old(root) {
-      animation: none;
-    }
+@property --theme-radius {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 
-    &::view-transition-new(root) {
-      animation: theme-circle-reveal var(--duration-slow) var(--ease-out-expo);
-    }
+html:active-view-transition-type(theme-reveal) {
+  view-transition-name: none;
+
+  &::view-transition,
+  &::view-transition-group(*),
+  &::view-transition-image-pair(*),
+  &::view-transition-new(*),
+  &::view-transition-old(*) {
+    pointer-events: none;
   }
 
-  @keyframes theme-circle-reveal {
-    from {
-      clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
-    }
-    to {
-      clip-path: circle(200% at var(--vt-x, 50%) var(--vt-y, 50%));
-    }
+  &::view-transition-old(root) {
+    mask-image: radial-gradient(
+      circle at var(--vt-x, 50%) var(--vt-y, 50%),
+      transparent var(--theme-radius),
+      var(--color-ink) calc(var(--theme-radius) + 1px)
+    );
+    animation: theme-circle-reveal var(--duration-slow) var(--ease-out-expo)
+      both;
+  }
+}
+
+@keyframes theme-circle-reveal {
+  to {
+    --theme-radius: 150vmax;
   }
 }
 

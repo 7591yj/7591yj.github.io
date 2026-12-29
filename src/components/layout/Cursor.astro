@@ -36,7 +36,7 @@ const { openLabel } = Astro.props;
 </div>
 
 <script is:inline>
-  (function () {
+  window.whenActive(function () {
     if (window !== window.top) return;
     if (!matchMedia("(pointer: fine) and (hover: hover)").matches) return;
     try {
@@ -59,10 +59,19 @@ const { openLabel } = Astro.props;
         layer.dataset.state = "idle";
       }
       document.documentElement.classList.add("has-cursor");
+      window.addEventListener(
+        "pointermove",
+        function () {
+          if (!sessionStorage.getItem("cursor-pos")) return;
+          document.documentElement.classList.remove("has-cursor");
+          sessionStorage.removeItem("cursor-pos");
+        },
+        { once: true, capture: true },
+      );
     } catch {
       return;
     }
-  })();
+  });
 </script>
 
 <style>
@@ -80,9 +89,23 @@ const { openLabel } = Astro.props;
 
   .shell-cursor,
   .shell-cursor-trail {
-    width: 0;
-    height: 0;
+    top: -16px;
+    left: -16px;
+    width: 32px;
+    height: 32px;
     mix-blend-mode: difference;
+  }
+
+  :global(html:active-view-transition-type(page-arrival))
+    :is(.shell-cursor, .shell-cursor-trail) {
+    --cursor-invert: var(--color-ink);
+
+    mix-blend-mode: normal;
+  }
+
+  :global(html:active-view-transition-type(page-arrival))
+    :is(.shell-cursor__core, .shell-cursor__caret) {
+    box-shadow: 0 0 0 1px var(--color-on-ink);
   }
 
   .shell-cursor {
@@ -101,8 +124,8 @@ const { openLabel } = Astro.props;
 
   .shell-cursor__core {
     position: absolute;
-    top: 0;
-    left: 0;
+    top: 50%;
+    left: 50%;
     width: 6px;
     height: 6px;
     border-radius: 999px;
@@ -115,8 +138,8 @@ const { openLabel } = Astro.props;
 
   .shell-cursor__caret {
     position: absolute;
-    top: 0;
-    left: 0;
+    top: 50%;
+    left: 50%;
     width: 1.5px;
     height: 18px;
     border-radius: 1px;
@@ -130,20 +153,22 @@ const { openLabel } = Astro.props;
   }
 
   .shell-cursor-trail__ring {
+    --diameter: 18;
+    --stroke: 1px;
+
     position: absolute;
-    top: 0;
-    left: 0;
+    top: 50%;
+    left: 50%;
     width: 18px;
     height: 18px;
     border-radius: 999px;
-    border: 1px solid var(--cursor-invert);
-    background: transparent;
+    box-shadow: inset 0 0 0 calc(var(--stroke) * 18 / var(--diameter))
+      var(--cursor-invert);
+    transform: scale(calc(var(--diameter) / 18));
     translate: -50% -50%;
     opacity: 0.48;
     transition:
-      width 280ms var(--ease-out-expo),
-      height 280ms var(--ease-out-expo),
-      border-width 180ms var(--ease-out-quart),
+      transform 280ms var(--ease-out-expo),
       scale 260ms var(--ease-out-expo),
       opacity 180ms var(--ease-out-quart);
   }
@@ -181,15 +206,13 @@ const { openLabel } = Astro.props;
 
   .shell-cursor-trail[data-state="target"]:not(.is-framed)
     .shell-cursor-trail__ring {
-    width: 22px;
-    height: 22px;
+    --diameter: 22;
     opacity: 0.9;
   }
 
   .shell-cursor-trail:is([data-state="open"], [data-state="peek"])
     .shell-cursor-trail__ring {
-    width: 25px;
-    height: 25px;
+    --diameter: 25;
     opacity: 1;
   }
 
@@ -203,9 +226,8 @@ const { openLabel } = Astro.props;
   }
 
   .shell-cursor-trail[data-state="drag"] .shell-cursor-trail__ring {
-    width: 14px;
-    height: 14px;
-    border-width: 1.5px;
+    --diameter: 14;
+    --stroke: 1.5px;
     opacity: 0.95;
   }
 
@@ -322,5 +344,16 @@ const { openLabel } = Astro.props;
   ::view-transition-old(shell-cursor),
   ::view-transition-old(shell-cursor-trail) {
     display: none;
+  }
+
+  html.webkit-arriving.has-cursor:has(
+      .shell-cursor:not([data-state="hidden"])
+    )::view-transition-group(shell-cursor) {
+    background: radial-gradient(
+      circle,
+      var(--color-ink) 2.5px,
+      var(--color-on-ink) 3.5px,
+      transparent 4.5px
+    );
   }
 </style>

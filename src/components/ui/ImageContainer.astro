@@ -1,6 +1,12 @@
 ---
+import type { ImageMetadata } from "astro";
+import ArticleImage from "../content/ArticleImage.astro";
+import { gridSizes } from "../../lib/articleImages";
+
 interface Props {
-  src: string;
+  src: ImageMetadata;
+  href: string;
+  sizes?: string;
   alt?: string;
   imgSize?: string;
   class?: string;
@@ -9,6 +15,8 @@ interface Props {
 
 const {
   src,
+  href,
+  sizes = gridSizes,
   alt = "",
   imgSize = "100%",
   class: className,
@@ -16,22 +24,33 @@ const {
 } = Astro.props;
 ---
 
-<div class:list={["media-frame", className]} style={`--img-size: ${imgSize}`}>
-  <img src={src} alt={alt} loading="lazy" decoding="async" {...rest} />
-</div>
+<a
+  href={href}
+  class:list={["media-frame", className]}
+  style={`--img-size: ${imgSize}`}
+>
+  <ArticleImage
+    src={src}
+    sizes={sizes}
+    alt={alt}
+    class="media-frame__img"
+    {...rest}
+  />
+</a>
 
 <style>
   .media-frame {
     display: grid;
     place-items: center;
     height: 100%;
+    cursor: zoom-in;
     overflow: hidden;
     border-radius: 0.375rem;
     background: var(--color-bg-secondary);
     line-height: 0;
   }
 
-  .media-frame img {
+  .media-frame__img {
     display: block;
     width: var(--img-size);
     height: var(--img-size);
@@ -40,7 +59,7 @@ const {
   }
 
   @media (any-hover: hover) and (prefers-reduced-motion: no-preference) {
-    .media-frame:hover img {
+    .media-frame:hover .media-frame__img {
       scale: 1.03;
     }
   }

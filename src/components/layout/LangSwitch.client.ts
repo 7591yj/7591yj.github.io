@@ -1,9 +1,12 @@
 import { triggerHaptic } from "../../haptics-instance";
+import { abandon, navigate } from "../../scripts/navigate";
+import { prefetch } from "../../scripts/prefetch";
 import { CONFIRM, KEYPRESS, PING, TICK } from "../../haptics";
 
 const GLYPHS = ["英", "日", "한", "あ", "文", "가", "ア", "語", "字", "글"];
 const EDGE = 16;
 const LEAVE_GRACE = 400;
+const SPIN = { duration: 620, lands: 400 };
 const reducedMotion = () =>
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -29,7 +32,6 @@ function mount(root: HTMLElement) {
   } | null = null;
   let closeTimer = 0;
   let committing = false;
-  let prefetched = false;
 
   root.classList.add("is-ready");
 
@@ -47,19 +49,6 @@ function mount(root: HTMLElement) {
     if (!silent) triggerHaptic(TICK);
   };
 
-  const prefetch = () => {
-    if (prefetched) return;
-    prefetched = true;
-    for (const option of options) {
-      if (!(option instanceof HTMLAnchorElement) || option.ariaCurrent)
-        continue;
-      const link = document.createElement("link");
-      link.rel = "prefetch";
-      link.href = option.href;
-      document.head.append(link);
-    }
-  };
-
   const show = (input: "touch" | "fine") => {
     window.clearTimeout(closeTimer);
     if (open || committing) return;
@@ -70,7 +59,8 @@ function mount(root: HTMLElement) {
     const overflow = menu.getBoundingClientRect().right - (innerWidth - EDGE);
     if (overflow > 0) root.style.setProperty("--shift", `${overflow}px`);
     root.classList.add("is-open");
-    prefetch();
+    for (const option of options)
+      if (option instanceof HTMLAnchorElement) prefetch(option.href);
   };
 
   const hide = () => {
@@ -141,29 +131,38 @@ function mount(root: HTMLElement) {
     );
     from.replaceChildren(strip);
     const step = from.getBoundingClientRect().height;
-    return strip.animate(
+    strip.animate(
       [
         { transform: "translateY(0)" },
         { transform: `translateY(${-(cells.length - 1) * step}px)` },
       ],
       {
-        duration: 620,
+        duration: SPIN.duration,
         easing: "cubic-bezier(0.25, 0.9, 0.35, 1.18)",
         fill: "forwards",
       },
-    ).finished;
+    );
   };
 
-  const commit = async (i: number) => {
+  const commit = (i: number) => {
     const option = options[i];
     if (!(option instanceof HTMLAnchorElement) || committing) return;
     triggerHaptic(CONFIRM);
-    if (reducedMotion()) return location.assign(option.href);
+    abandon();
+    const still = reducedMotion();
     committing = true;
     open = false;
     root.classList.remove("is-open", "is-pressed", "is-dragging");
-    await spin(options[current], option.textContent?.trim() ?? "");
-    location.assign(option.href);
+    if (!still) spin(options[current], option.textContent?.trim() ?? "");
+    navigate(option.href, recover, still ? 0 : SPIN.lands);
+  };
+
+  const recover = () => {
+    if (!committing) return;
+    committing = false;
+    setTarget(current, true);
+    const code = options[current];
+    code.replaceChildren(code.lang.toUpperCase());
   };
 
   menu.addEventListener("pointerdown", (event) => {
@@ -178,12 +177,13 @@ function mount(root: HTMLElement) {
     }
     press = { id: event.pointerId, x: event.clientX, wasOpen, moved: false };
     root.classList.add("is-pressed");
-    setTarget(indexAt(event.clientX), !wasOpen);
+    if (wasOpen) setTarget(indexAt(event.clientX));
   });
 
   menu.addEventListener("pointermove", (event) => {
     if (committing || !press || event.pointerId !== press.id) return;
-    if (!press.moved && Math.abs(event.clientX - press.x) > 6) {
+    if (!press.moved) {
+      if (Math.abs(event.clientX - press.x) <= 6) return;
       press.moved = true;
       root.classList.add("is-dragging");
     }
@@ -202,7 +202,7 @@ function mount(root: HTMLElement) {
       setTarget(current, true);
 
     if (target !== current) {
-      if (available(target)) void commit(target);
+      if (available(target)) commit(target);
       else refuse();
       return;
     }
@@ -214,9 +214,9 @@ function mount(root: HTMLElement) {
   // Pointer release commits; clicks handle keyboard input only.
   menu.addEventListener("click", (event) => {
     event.preventDefault();
-    if (event.detail !== 0) return;
+    if (event.pointerType ?? event.detail) return;
     const i = options.indexOf(event.target as HTMLElement);
-    if (i >= 0 && available(i)) void commit(i);
+    if (i >= 0 && available(i)) commit(i);
   });
 
   root.addEventListener("pointerenter", (event) => {
@@ -254,11 +254,7 @@ function mount(root: HTMLElement) {
   });
 
   window.addEventListener("pageshow", (event) => {
-    if (!event.persisted || !committing) return;
-    committing = false;
-    setTarget(current, true);
-    const code = options[current];
-    code.replaceChildren(code.lang.toUpperCase());
+    if (event.persisted) recover();
   });
 }
 

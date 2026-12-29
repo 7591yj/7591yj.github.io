@@ -1,75 +1,78 @@
-type TOCLink = HTMLAnchorElement;
-type SetActive = (slug: string) => void;
-
-function resolveHeadings(links: NodeListOf<TOCLink>): HTMLElement[] {
-  const slugs = Array.from(links).map((l) => l.dataset.slug!);
-  return slugs
-    .map((s) => document.getElementById(s))
-    .filter(Boolean) as HTMLElement[];
-}
-
-function createActiveTracker(links: NodeListOf<TOCLink>): SetActive {
-  let activeSlug = "";
-  return (slug: string) => {
-    if (slug === activeSlug) return;
-    activeSlug = slug;
-    links.forEach((l) => {
-      const on = l.dataset.slug === slug;
-      l.classList.toggle("active", on);
-      if (on) l.setAttribute("aria-current", "location");
-      else l.removeAttribute("aria-current");
-    });
-  };
-}
-
-function observeHeadings(
-  headingEls: HTMLElement[],
-  setActive: SetActive,
-): void {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((e) => e.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-
-      if (visible.length) {
-        setActive(visible[0].target.id);
-      }
-    },
-    { rootMargin: "-80px 0px -60% 0px", threshold: 0 },
-  );
-
-  headingEls.forEach((el) => observer.observe(el));
-}
-
-function bindClickScroll(
-  links: NodeListOf<TOCLink>,
-  setActive: SetActive,
-): void {
-  links.forEach((link) => {
-    link.addEventListener("click", (e) => {
-      e.preventDefault();
-      const slug = link.dataset.slug!;
-      const target = document.getElementById(slug);
-      if (!target) return;
-      history.pushState(null, "", `#${slug}`);
-      target.scrollIntoView({ behavior: "smooth" });
-      setActive(slug);
-    });
-  });
+function documentTop(heading: HTMLElement) {
+  let top = 0;
+  let element: Element | null = heading;
+  while (element instanceof HTMLElement) {
+    top += element.offsetTop;
+    element = element.offsetParent;
+  }
+  return top;
 }
 
 export function initToc() {
-  const links = document.querySelectorAll<HTMLAnchorElement>(".toc__link");
-  if (!links.length) return;
+  const toc = document.querySelector<HTMLElement>(".toc");
+  const entry = document.querySelector<HTMLElement>(".entry");
+  if (!toc || !entry || toc.dataset.ready) return;
 
-  const headingEls = resolveHeadings(links);
-  if (!headingEls.length) return;
+  const sections = [
+    ...toc.querySelectorAll<HTMLAnchorElement>(".toc__link"),
+  ].flatMap((link) => {
+    const heading = document.getElementById(link.dataset.slug ?? "");
+    return heading ? [{ link, heading, start: 0 }] : [];
+  });
+  if (!sections.length) return;
+  toc.dataset.ready = "true";
 
-  const setActive = createActiveTracker(links);
+  let active: HTMLAnchorElement | undefined;
+  let bottom = Infinity;
 
-  observeHeadings(headingEls, setActive);
-  bindClickScroll(links, setActive);
+  const keepVisible = (link: HTMLAnchorElement) => {
+    const top = link.offsetTop;
+    const end = top + link.offsetHeight - toc.clientHeight;
+    if (top < toc.scrollTop) toc.scrollTop = top;
+    else if (end > toc.scrollTop) toc.scrollTop = end;
+  };
 
-  setActive(headingEls[0].id);
+  const currentSection = () => {
+    const y = window.scrollY + 2;
+    if (y < bottom) return sections.findLast(({ start }) => start <= y);
+    const target = sections.find(
+      ({ heading, start }) => start >= bottom - 1 && heading.matches(":target"),
+    );
+    return target ?? (bottom > 0 ? sections.at(-1) : sections[0]);
+  };
+
+  const update = () => {
+    const next = (currentSection() ?? sections[0]).link;
+    if (next === active) return;
+    keepVisible(next);
+    active?.classList.remove("active");
+    active?.removeAttribute("aria-current");
+    next.classList.add("active");
+    next.setAttribute("aria-current", "location");
+    active = next;
+  };
+
+  const measure = () => {
+    if (!toc.offsetWidth) {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("hashchange", update);
+      return;
+    }
+    for (const section of sections) {
+      const margin = getComputedStyle(section.heading).scrollMarginTop;
+      section.start = documentTop(section.heading) - parseFloat(margin);
+    }
+    bottom = document.documentElement.scrollHeight - window.innerHeight;
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("hashchange", update);
+    const previous = active;
+    update();
+    if (active && active === previous) keepVisible(active);
+  };
+
+  const observer = new ResizeObserver(measure);
+  observer.observe(toc);
+  observer.observe(entry);
+  window.addEventListener("resize", measure);
+  window.addEventListener("pageshow", measure);
 }

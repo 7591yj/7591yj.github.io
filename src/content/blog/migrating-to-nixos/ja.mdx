@@ -3,6 +3,10 @@ title: "NixOSへの移行"
 description: "Linux遍歴とNixOSへ移った理由"
 ---
 
+import machine from "./machine.jpg";
+import jellyfin from "./jellyfin.webp";
+import laptop from "./laptop.webp";
+import server from "./server.webp";
 import NixOSLogo from "@/components/content/NixOSLogo/NixOSLogo.astro";
 
 > **クイックディスクレーマー:**
@@ -35,11 +39,13 @@ Jellyfin 用、検証用、雑な NAS 用など、台数はどんどん増えて
 
 <ImageGrid columns={2}>
   <ImageContainer
-    src="https://7591yj.x02.me/i/BW8A.jpg"
+    src={machine}
+    href="https://7591yj.x02.me/i/BW8A.jpg"
     alt="The jank machine"
   />
   <ImageContainer
-    src="https://7591yj.x02.me/i/CGBE.png"
+    src={jellyfin}
+    href="https://7591yj.x02.me/i/CGBE.png"
     alt="Using Jellyfin server"
   />
 </ImageGrid>
@@ -157,11 +163,13 @@ NixOS を知ってから約2年、試しつつも移行を先延ばしにして�
 
 <ImageGrid columns={2}>
   <ImageContainer
-    src="https://7591yj.x02.me/i/ZV9GJY.png"
+    src={laptop}
+    href="https://7591yj.x02.me/i/ZV9GJY.png"
     alt="My primary laptop, running NixOS"
   />
   <ImageContainer
-    src="https://7591yj.x02.me/i/SQHU2.png"
+    src={server}
+    href="https://7591yj.x02.me/i/SQHU2.png"
     alt="Home server setup, wip"
   />
 </ImageGrid>

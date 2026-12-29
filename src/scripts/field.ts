@@ -1,4 +1,18 @@
-import { gsap, onScreen } from "./motion/core";
+import { abandon, navigate } from "./navigate";
+import { prefetch } from "./prefetch";
+import { onScreen } from "./motion/onScreen";
+import { previewPosition } from "./motion/previewPosition";
+import {
+  cubicIn,
+  cubicInOut,
+  expoInOut,
+  expoOut,
+  quartIn,
+  quartOut,
+  quintInOut,
+  timeline,
+  type Timeline,
+} from "./motion/timeline";
 import { onPointerChange, usingMouse } from "./pointer";
 import { aimWith, refreshCursor, type Aim } from "./cursor";
 import { triggerHaptic } from "../haptics-instance";
@@ -17,33 +31,19 @@ const ORBIT_RATIO = 1.5;
 const DENSE_STEP = 24;
 // Matches .stack-scene in Field.astro.
 const PERSPECTIVE = 1800;
+const CARD_TEXT = ".stack-card__title, .stack-card__summary";
 const SCRAMBLE = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789/#*+<>";
-const WEBKIT = navigator.vendor.startsWith("Apple");
 const DEAL = {
-  out: {
-    sign: 1,
-    chromeAt: 0.15,
-    radius: [8, 2],
-    faceAt: 0,
-    fadeAt: 0.8,
-    linkX: [-16, 0],
-    linkDur: 0.7,
-    linkAt: 0.72,
-  },
-  in: {
-    sign: -1,
-    chromeAt: 0,
-    radius: [2, 8],
-    faceAt: 0.5,
-    fadeAt: 0.6,
-    linkX: [0, 16],
-    linkDur: 0.3,
-    linkAt: 0,
-  },
+  pace: 0.6,
+  flatten: 0.44,
+  at: 0.13,
+  stagger: 0.022,
+  fly: 0.46,
+  land: 0.48,
 };
 
 const root = document.querySelector<HTMLElement>("[data-field]");
-if (root) initField(root);
+if (root) window.whenActive(() => initField(root));
 
 function initField(root: HTMLElement) {
   const stage = root.querySelector<HTMLElement>("[data-field-stage]")!;
@@ -54,13 +54,13 @@ function initField(root: HTMLElement) {
   const scrub = root.querySelector<HTMLElement>("[data-stack-scrub]")!;
   const segments = [...scrub.querySelectorAll<HTMLElement>("[data-scrub]")];
   const info = root.querySelector<HTMLElement>("[data-stack-info]")!;
-  const leader = root.querySelector<SVGSVGElement>("[data-stack-leader]")!;
-  const leaderPath = leader.querySelector<SVGPathElement>(
-    "[data-stack-leader-path]",
-  )!;
-  const leaderStart = leader.querySelector<SVGCircleElement>(
-    "[data-stack-leader-start]",
-  )!;
+  const leader = root.querySelector<HTMLElement>("[data-stack-leader]")!;
+  const leaderArm = leader.querySelector<HTMLElement>("[data-leader-arm]")!;
+  const leaderTail = leader.querySelector<HTMLElement>("[data-leader-tail]")!;
+  const leaderDot = leader.querySelector<HTMLElement>("[data-leader-dot]")!;
+  const handles = layers.map((layer) =>
+    layer.querySelectorAll(".layer-handle"),
+  );
   const index = root.querySelector<HTMLElement>("[data-field-index]")!;
   const preview = root.querySelector<HTMLElement>("[data-field-preview]")!;
   const openLabel = root.dataset.openLabel!;
@@ -94,14 +94,18 @@ function initField(root: HTMLElement) {
   let parallaxX = 0;
   let parallaxY = 0;
   const scatter = layers.map(() => 0);
-  let authored = false;
   let live = false;
   const early = new AbortController();
   let leaving = false;
-  let swapping = false;
-  let dirty = true;
-  // Draw the leader after render() has moved the layers.
+  let lifted = 0;
+  let turn = 0;
+  let swap: ReturnType<typeof deal> | undefined;
+  const away = layers.map(() => 0);
+  let frame = 0;
+  let dirty = false;
+  let clock = 0;
   let leaderStale = false;
+  let layerPosition: number | undefined;
 
   const saved = readCam();
   if (saved) {
@@ -111,37 +115,46 @@ function initField(root: HTMLElement) {
 
   let size = 0;
   let gap = 0;
+  let originX = 0;
+  let originY = 0;
   let narrow = false;
 
   function measure() {
     size = window.fitField();
     narrow = stage.clientWidth < 900;
+    const { left, top } = getComputedStyle(stack);
+    originX = parseFloat(left);
+    originY = parseFloat(top);
     gap = size * 0.16;
-    dirty = true;
+    invalidateLayers();
   }
 
   let active = -1;
   let lastReadout = "";
 
-  function render() {
-    const still = 1 - cam.flat;
-    placeStack(still);
-    for (let i = 0; i < n; i++) placeLayer(i, still);
+  const uprightness = () => (1 - cam.flat) * (1 - (swap?.flat ?? 0));
+  const spunYaw = (still: number) => cam.yaw + (turn - cam.yaw) * (1 - still);
 
-    const next = Math.round(clamp(cam.pos, 0, last));
-    if (next !== active) {
-      setActive(next);
-      probeDetail(next);
+  function render() {
+    const still = uprightness();
+    placeStack(still);
+    if (cam.pos !== layerPosition) {
+      for (let i = 0; i < n; i++) placeLayer(i, still);
+      layerPosition = cam.pos;
     }
 
-    leaderStale = true;
+    const next = Math.round(clamp(tPos, 0, last));
+    if (next !== active) setActive(next);
 
-    if (coords) showReadout(coords);
+    swap?.draw();
+    invalidateLeader();
+
+    if (coords) showReadout(coords, still);
   }
 
   function placeStack(still: number) {
     const tilt = cam.tilt * still + parallaxY * still;
-    const yaw = cam.yaw + parallaxX * still;
+    const yaw = spunYaw(still) + parallaxX * still;
     const recenter =
       narrow && last ? size * 0.33 * (cam.pos / last - 0.5) * 2 : 0;
     const [cx, cy] = narrow ? narrowOffset(yaw, tilt, still) : [0, 0];
@@ -173,25 +186,26 @@ function initField(root: HTMLElement) {
 
     const slide = near * size * 0.08 * still;
     let scale = 0.94 + near * 0.06;
-    if (i === active) scale *= cam.zoom;
+    if (i === lifted) scale *= cam.zoom;
 
     const el = layers[i];
     el.style.transform =
       `translate3d(${slide.toFixed(1)}px, 0, ${z.toFixed(1)}px) ` +
       `scale(${scale.toFixed(4)})`;
     el.style.opacity = opacity.toFixed(3);
-    el.style.pointerEvents = above > 0.5 ? "none" : "";
+    const absent = tPos - i > 0.5 || scatter[i] > 0.5 || away[i] > 0.1;
+    el.style.pointerEvents = absent ? "none" : "";
   }
 
   function layerZ(i: number, d: number, above: number) {
     let z = d * gap + gap * OPEN * above;
     z += scatter[i] * (d > 0 ? 1 : -1) * 900;
-    if (i === active) z += cam.lift * size * 0.7;
+    if (i === lifted) z += cam.lift * size * 0.7;
     return z;
   }
 
-  function showReadout(coords: HTMLElement) {
-    const deg = Math.round(((cam.yaw % 360) + 360) % 360);
+  function showReadout(coords: HTMLElement, still: number) {
+    const deg = Math.round(((spunYaw(still) % 360) + 360) % 360);
     const text = `L${pad(active + 1)}/${pad(n)} · ${String(deg).padStart(3, "0")}°`;
     if (text !== lastReadout) coords.textContent = lastReadout = text;
   }
@@ -209,69 +223,28 @@ function initField(root: HTMLElement) {
     }
   }
 
-  let probe: HTMLIFrameElement | null = null;
-  let probeTimer = 0;
-
-  function dropProbe() {
-    probe?.remove();
-    probe = null;
-  }
-
-  // Defer the detail-page probe until the intro and input settle.
-  function probeDetail(i: number) {
-    window.clearTimeout(probeTimer);
-    probeTimer = window.setTimeout(() => {
-      if (authored) return probeDetail(i);
-      if ("requestIdleCallback" in window)
-        requestIdleCallback(() => loadProbe(i), { timeout: 2000 });
-      else loadProbe(i);
-    }, 350);
-  }
-
-  function loadProbe(i: number) {
-    const layer = layers[i];
-    if (i !== active || leaving || readSpots(layer)) return;
-    dropProbe();
-    const frame = document.createElement("iframe");
-    frame.setAttribute("aria-hidden", "true");
-    frame.tabIndex = -1;
-    frame.style.cssText =
-      `position:fixed;left:0;top:0;width:${innerWidth}px;` +
-      `height:${innerHeight}px;border:0;visibility:hidden;` +
-      "pointer-events:none;z-index:-1";
-    frame.src = layer.href;
-    probe = frame;
-    document.body.append(frame);
-    window.setTimeout(() => probe === frame && dropProbe(), 8000);
-  }
-
-  window.addEventListener("storage", (event) => {
-    if (probe && event.key?.startsWith("hero:v7:")) dropProbe();
-  });
-
-  const settled = () => !leaving && !swapping;
-
   function drawLeader() {
-    const show = !narrow && settled() && live;
+    const show = !narrow && !leaving && !swap && live && uprightness() > 0.95;
     leader.classList.toggle("is-visible", show);
     if (!show) return;
-    const [sx, sy] = handlePoint(layers[active]);
+    const [sx, sy] = handlePoint();
     const card = cards[active].getBoundingClientRect();
     const ex = card.left - 16;
     const ey = card.top + 8;
     const knee = Math.min(ex - 8, Math.max(ex - 40, sx + 16));
-    leaderPath.setAttribute(
-      "d",
-      `M${sx.toFixed(1)} ${sy.toFixed(1)} L${knee.toFixed(1)} ${ey.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}`,
-    );
-    leaderStart.setAttribute("cx", sx.toFixed(1));
-    leaderStart.setAttribute("cy", sy.toFixed(1));
+    const dx = knee - sx;
+    const dy = ey - sy;
+    leaderArm.style.transform =
+      `translate(${sx}px, ${sy - 0.5}px) rotate(${Math.atan2(dy, dx)}rad) ` +
+      `scaleX(${Math.hypot(dx, dy)})`;
+    leaderTail.style.transform = `translate(${knee}px, ${ey - 0.5}px) scaleX(${ex - knee})`;
+    leaderDot.style.transform = `translate(${sx}px, ${sy}px)`;
   }
 
-  function handlePoint(layer: HTMLElement) {
+  function handlePoint() {
     let sx = -Infinity;
     let sy = 0;
-    for (const h of layer.querySelectorAll(".layer-handle")) {
+    for (const h of handles[active]) {
       const r = h.getBoundingClientRect();
       if (r.left + r.width / 2 > sx) {
         sx = r.left + r.width / 2;
@@ -285,31 +258,36 @@ function initField(root: HTMLElement) {
   function scramble(el: HTMLElement) {
     const text = el.dataset.scramble ?? "";
     cancelAnimationFrame(scrambles.get(el) ?? 0);
+    const cells = [...text].map((char) => {
+      if (char === " ") return char;
+      const cell = document.createElement("span");
+      cell.className = "stack-card__noise";
+      cell.textContent = char;
+      return cell;
+    });
+    let revealed = 0;
     const t0 = performance.now();
     const dur = 420;
     const step = (now: number) => {
-      const k = Math.min(1, (now - t0) / dur);
-      const fixed = Math.floor(k * text.length);
-      if (fixed >= text.length) {
+      const fixed = Math.floor((Math.max(0, now - t0) / dur) * cells.length);
+      if (fixed >= cells.length) {
         el.textContent = text;
+        scrambles.delete(el);
         return;
       }
-      // Field.astro overlays noise glyphs without changing the title's wrap.
-      el.replaceChildren(
-        text.slice(0, fixed),
-        ...[...text.slice(fixed)].map((char) => {
-          if (char === " ") return char;
-          const cell = document.createElement("span");
-          cell.className = "stack-card__noise";
+      for (let i = revealed; i < cells.length; i++) {
+        const cell = cells[i];
+        if (typeof cell === "string") continue;
+        if (i < fixed) cell.className = "";
+        else
           cell.dataset.glyph =
             SCRAMBLE[Math.floor(Math.random() * SCRAMBLE.length)];
-          cell.textContent = char;
-          return cell;
-        }),
-      );
+      }
+      revealed = fixed;
       scrambles.set(el, requestAnimationFrame(step));
     };
-    scrambles.set(el, requestAnimationFrame(step));
+    step(t0);
+    el.replaceChildren(...cells);
   }
 
   let dragging = false;
@@ -325,18 +303,18 @@ function initField(root: HTMLElement) {
   let vy = 0;
   let suppressClick = false;
 
-  const locked = () => leaving || swapping || root.dataset.view !== "field";
+  const locked = () => leaving || root.dataset.view !== "field";
 
   function goTo(i: number) {
     tPos = clamp(i, 0, last);
     if (reduced) cam.pos = tPos;
-    dirty = true;
+    invalidate();
   }
 
   function orbit(deg: number) {
     tYaw += deg;
     if (reduced) cam.yaw = tYaw;
-    dirty = true;
+    invalidate();
   }
 
   stage.addEventListener("pointerdown", (event) => {
@@ -351,6 +329,7 @@ function initField(root: HTMLElement) {
     vx = vy = 0;
     root.classList.add("is-dragging");
     setHot(null);
+    invalidate();
   });
 
   window.addEventListener("pointermove", (event) => {
@@ -359,10 +338,10 @@ function initField(root: HTMLElement) {
   });
 
   function lean(event: PointerEvent) {
-    if (!usingMouse() || locked()) return;
+    if (reduced || !usingMouse() || locked()) return;
     parallaxX = (event.clientX / innerWidth - 0.5) * 6;
     parallaxY = (event.clientY / innerHeight - 0.5) * -4;
-    dirty = true;
+    invalidate();
   }
 
   function drag(event: PointerEvent) {
@@ -376,7 +355,6 @@ function initField(root: HTMLElement) {
     vy = axis === "x" ? 0 : dy;
     orbit(vx * 0.3);
     tPos = clamp(tPos - vy / DRAG_PER_LAYER, -0.35, last + 0.35);
-    dirty = true;
   }
 
   function detectDrag(event: PointerEvent) {
@@ -405,7 +383,7 @@ function initField(root: HTMLElement) {
   stage.addEventListener(
     "click",
     (event) => {
-      if (suppressClick) {
+      if ((suppressClick && event.detail > 0) || locked()) {
         suppressClick = false;
         event.preventDefault();
         event.stopPropagation();
@@ -423,7 +401,8 @@ function initField(root: HTMLElement) {
         return;
       }
       const layer = target.closest<HTMLAnchorElement>("[data-layer]");
-      if ((!layer && !card) || leaving) return;
+      if (!layer && !card) return;
+      if (card && Number(getComputedStyle(info).opacity) < 0.5) return;
       if (layer && modified(event)) return;
       event.preventDefault();
       const pointed = layer && event.detail > 0 && usingMouse();
@@ -546,10 +525,17 @@ function initField(root: HTMLElement) {
   );
 
   window.addEventListener("keydown", (event) => {
-    if (locked()) return;
-    const target = event.target as HTMLElement;
-    if (target.closest?.("input, textarea, [contenteditable]")) return;
-    if (event.key === "Enter" && target === document.body) return dive(active);
+    if (locked() || event.defaultPrevented || modified(event)) return;
+    const target = event.target;
+    if (
+      target instanceof Element &&
+      target.closest(
+        "input, textarea, select, [contenteditable], [data-lang-switch]",
+      )
+    )
+      return;
+    if (event.key === "Enter" && !event.repeat && target === document.body)
+      return dive(active);
     const move = {
       ArrowUp: () => goTo(Math.round(tPos) - 1),
       ArrowDown: () => goTo(Math.round(tPos) + 1),
@@ -558,6 +544,7 @@ function initField(root: HTMLElement) {
     }[event.key];
     if (!move) return;
     event.preventDefault();
+    land();
     move();
   });
 
@@ -570,7 +557,7 @@ function initField(root: HTMLElement) {
   }
 
   stage.addEventListener("pointerover", (event) => {
-    if (dragging || leaving || event.pointerType !== "mouse") return;
+    if (dragging || locked() || event.pointerType !== "mouse") return;
     const layer = (event.target as Element).closest<HTMLElement>(
       "[data-layer]",
     );
@@ -579,7 +566,7 @@ function initField(root: HTMLElement) {
   stage.addEventListener("pointerleave", () => {
     setHot(null);
     parallaxX = parallaxY = 0;
-    dirty = true;
+    invalidate();
   });
 
   const opened: Aim = { state: "open", label: openLabel };
@@ -587,7 +574,7 @@ function initField(root: HTMLElement) {
   // cursor.ts asks the field for its cursor state first.
   aimWith((el) => {
     if (dragging && moved) return { state: "drag", label: dragLabel };
-    if (!settled()) return { state: "idle" };
+    if (leaving) return { state: "idle" };
     return el ? elementAim(el) : null;
   });
 
@@ -612,291 +599,253 @@ function initField(root: HTMLElement) {
 
   function dive(i: number) {
     const layer = layers[i];
-    if (!layer || leaving) return;
+    if (!layer || locked()) return;
+    abandon();
     land();
+    returnFlight?.kill();
+    returnFlight = undefined;
     leaving = true;
-    authored = true;
+    lifted = i;
+    diveStarted = performance.now();
+    index.inert = true;
+    tPos = i;
+    invalidateLeader();
     setHot(null);
     refreshCursor();
+    aimTurn();
     writeCam(i, tYaw);
-    // Warm the detail page's full-size image during the dive.
-    if (layer.dataset.full) new Image().src = layer.dataset.full;
+    window.addEventListener("pointerdown", cancelProject, true);
+    window.addEventListener("click", cancelProject, true);
+    window.addEventListener("keydown", cancelProject, true);
+    const hero = reduced ? null : mountHero(i);
+    if (!hero) return openProject(layer.href);
+    diveFrame = hero.frame;
+    prefetch(layer.href);
 
-    const card = cards[i];
-    const title = card.querySelector<HTMLElement>(".stack-card__title")!;
-    const summary = card.querySelector<HTMLElement>(".stack-card__summary")!;
-    const spots = readSpots(layer);
-    const go = () => depart(layer, title, summary, spots);
-
-    if (reduced) return go();
-    diveMotion(i, layer, title, summary, go);
-  }
-
-  function depart(
-    layer: HTMLAnchorElement,
-    title: HTMLElement,
-    summary: HTMLElement,
-    spots: HeroSpots | null,
-  ) {
-    if (spots) {
-      settleText([
-        [title, spots.title],
-        [summary, spots.sub],
-      ]);
-    } else {
-      layer.querySelector<HTMLElement>(
-        ".tile-plate",
-      )!.style.viewTransitionName = "hero-plate";
-      title.style.viewTransitionName = "hero-title";
-      summary.style.viewTransitionName = "hero-sub";
-    }
-    if (!reduced) sessionStorage.setItem("arrive", spots ? "exact" : "dive");
-    window.location.href = layer.href;
-  }
-
-  function diveMotion(
-    i: number,
-    layer: HTMLAnchorElement,
-    title: HTMLElement,
-    summary: HTMLElement,
-    go: () => void,
-  ) {
     root.classList.add("is-leaving");
-    const target = plateTarget(layer);
     document.documentElement.classList.add("field-leaving");
-    const text = textTargets(layer, title, summary);
-    const zoom = target.size / (size * 0.62);
-    const yaw = wrap(cam.yaw);
-    cam.yaw = yaw;
-
-    const tl = gsap.timeline({
-      onUpdate: () => void (dirty = true),
-      onComplete: go,
-    });
-    tl.to(cam, { pos: i, duration: 0.3, ease: "power2.out" }, 0);
-    layers.forEach((_, j) => {
-      if (j === i) return;
-      tl.to(
-        scatter,
-        { [j]: 1, duration: 0.6, ease: "power3.in" },
-        Math.abs(j - i) * 0.05,
-      );
-    });
-    tl.to(cam, { lift: 1, duration: 0.45, ease: "power3.out" }, 0)
-      .to(
-        cam,
-        {
-          yaw: fullTurn(yaw),
-          flat: 1,
-          duration: 0.95,
-          ease: "expo.inOut",
-        },
-        0.1,
-      )
-      .to(
-        cam,
-        {
-          lift: 0,
-          ox: target.x - stack.offsetLeft,
-          oy: target.y - stack.offsetTop,
-          zoom,
-          duration: 0.8,
-          ease: "expo.inOut",
-        },
-        0.4,
-      );
-    const photo = layer.querySelector<HTMLElement>(".tile-plate img");
-    if (photo)
-      tl.to(
-        photo,
-        { borderRadius: `${(6 / zoom).toFixed(3)}px`, duration: 0.8 },
-        0.4,
-      );
-    for (const [el, to] of text)
-      tl.to(el, { ...to, duration: 0.85, ease: "expo.inOut" }, 0.3);
-  }
-
-  function settleText(pairs: [HTMLElement, HeroSpot][]) {
-    for (const [el, spot] of pairs) {
-      gsap.set(el, { clearProps: "transform" });
-      el.style.fontSize = `${spot.font}px`;
-      el.style.width = `${spot.width}px`;
-      el.style.maxWidth = "none";
-    }
-    for (const [el, spot] of pairs) {
-      const r = el.getBoundingClientRect();
-      gsap.set(el, { x: spot.x - r.left, y: spot.y - r.top });
-    }
-  }
-
-  function textTargets(
-    layer: HTMLAnchorElement,
-    title: HTMLElement,
-    summary: HTMLElement,
-  ) {
-    // Use detail.client.ts measurements, falling back to DetailLayout.astro.
-    const vw = innerWidth;
-    let spots: Pick<HeroSpots, "title" | "sub"> | null = readSpots(layer);
-    if (!spots) {
-      const plate = plateTarget(layer);
-      const gutter = clamp(vw * 0.03, 16, 40);
-      const gap = clamp(vw * 0.05, 32, 80);
-      const titleFont = clamp(vw * 0.054, 36, 80);
-      const subFont = clamp(vw * 0.016, 18, 22);
-      const subWidth =
-        vw >= 860 ? (vw - gutter * 2 - gap) * (1.25 / 2.25) : vw - gutter * 2;
-      const lines = (el: HTMLElement) =>
-        Math.max(
-          1,
-          Math.round(
-            el.getBoundingClientRect().height /
-              parseFloat(getComputedStyle(el).lineHeight),
-          ),
-        );
-      const titleH = titleFont * lines(title);
-      const subH = subFont * 1.35 * lines(summary);
-      let titleY: number;
-      if (vw >= 860) {
-        const bottom = plate.y + plate.size / 2;
-        titleY = bottom - 163 - 20 - subH - 20 - titleH;
-      } else {
-        titleY = plate.y + plate.size / 2 + 32;
-      }
-      spots = {
-        title: { x: gutter, y: titleY, width: 0, font: titleFont },
-        sub: {
-          x: gutter,
-          y: titleY + titleH + 20,
-          width: subWidth,
-          font: subFont,
-        },
-      };
-    }
-    const flight = (el: HTMLElement, to: HeroSpot, widen = false) => {
-      const r = el.getBoundingClientRect();
-      const font = parseFloat(getComputedStyle(el).fontSize);
-      const scale = to.font / font;
-      const vars: gsap.TweenVars = {
-        x: to.x - r.left,
-        y: to.y - r.top,
-        scale,
-        transformOrigin: "0 0",
-      };
-      if (widen && to.width > 0) {
-        el.style.maxWidth = "none";
-        el.style.width = `${r.width}px`;
-        vars.width = to.width / scale;
-      }
-      return [el, vars] as const;
+    const plate = hero.plate.getBoundingClientRect();
+    const goal = {
+      ox: plate.x + plate.width / 2 - originX,
+      oy: plate.y + plate.height / 2 - originY,
+      zoom: plate.width / (size * 0.62),
     };
-    return [flight(title, spots.title), flight(summary, spots.sub, true)];
-  }
+    const photo = layer.querySelector<HTMLElement>(".tile-plate img");
 
-  function plateTarget(layer: HTMLAnchorElement) {
-    const plate = readSpots(layer)?.plate;
-    if (plate)
-      return {
-        x: plate.x + plate.width / 2,
-        y: plate.y + plate.width / 2,
-        size: plate.width,
-      };
-    const vw = innerWidth;
-    const gutter = clamp(vw * 0.03, 16, 40);
-    const top = clamp(innerHeight * 0.2, 128, 192);
-    let size: number;
-    let x: number;
-    if (vw >= 860) {
-      const gap = clamp(vw * 0.05, 32, 80);
-      size = Math.min((vw - gutter * 2 - gap) / 2.25, 480);
-      x = vw - gutter - size / 2;
-    } else {
-      size = Math.min((vw - gutter * 2) * 0.6, 256);
-      x = gutter + size / 2;
+    const tl = timeline(drawLayers, () => {
+      diveFlight = undefined;
+      const tile = layer.querySelector<HTMLElement>(".tile-plate")!;
+      const landed = tile.getBoundingClientRect();
+      const target = hero.plate.getBoundingClientRect();
+      const ready =
+        document.fonts.status === "loaded" &&
+        Math.abs(landed.x - target.x) < 1 &&
+        Math.abs(landed.y - target.y) < 1 &&
+        Math.abs(landed.width - target.width) < 1;
+      if (!ready) tile.style.viewTransitionName = "hero-plate";
+      saveSession("arrive", ready ? "exact" : "dive");
+      openProject(layer.href);
+    });
+    diveFlight = tl;
+    tl.to(cam, { pos: i }, { duration: 0.3 });
+    scatter.forEach((from, j) => {
+      const to = +(j !== i);
+      tl.add((p) => (scatter[j] = from + (to - from) * p), {
+        at: Math.abs(j - i) * 0.03,
+        duration: 0.52,
+        ease: quartIn,
+      });
+    });
+    tl.to(cam, { lift: 1 }, { duration: 0.33, ease: quartOut })
+      .to(cam, { flat: 1 }, { duration: 0.76, ease: cubicInOut })
+      .to(cam, { lift: 0 }, { at: 0.18, duration: 0.68, ease: quintInOut })
+      .to(cam, goal, { at: 0.18, duration: 0.68, ease: quintInOut });
+    if (photo) {
+      const radius = parseFloat(getComputedStyle(photo).borderTopLeftRadius);
+      tl.add(
+        (p) =>
+          (photo.style.borderRadius = `${radius + (6 / goal.zoom - radius) * p}px`),
+        { at: 0.18, duration: 0.68, ease: expoOut },
+      );
     }
-    return { x, y: top + size / 2, size };
+    for (const el of cards[i].querySelectorAll<HTMLElement>(CARD_TEXT)) {
+      const from = Number(getComputedStyle(el).opacity);
+      tl.add((p) => pose(el, from * (1 - p), -24 * (1 - from * (1 - p)), 0), {
+        duration: 0.26,
+        ease: cubicIn,
+      });
+    }
+    hero.text.forEach((el, k) => {
+      pose(el, 0, 0, 16);
+      tl.add((p) => pose(el, p, 0, 16 * (1 - p)), {
+        at: 0.5 + k * 0.04,
+        duration: 0.32,
+        ease: quartOut,
+      });
+    });
   }
 
-  window.addEventListener("pageshow", (event) => {
-    if (!event.persisted) return;
+  let diveFlight: Timeline | undefined;
+  let returnFlight: Timeline | undefined;
+  let diveFrame: HTMLElement | undefined;
+  let diveStarted = 0;
+
+  function cancelProject(event: MouseEvent | KeyboardEvent) {
+    if (event instanceof KeyboardEvent) {
+      if (event.key !== "Escape" || event.repeat) return;
+      event.preventDefault();
+    } else {
+      if (event.button !== 0) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const inside = stage.contains(target);
+      if (event.type === "click" && (inside || !target?.closest("a, button")))
+        return;
+      if (inside) {
+        if (performance.now() - diveStarted < 500) return;
+        event.stopPropagation();
+        suppressClick = true;
+      }
+    }
+    abandon();
+    restoreField();
+  }
+
+  function openProject(href: string) {
+    navigate(href, restoreField);
+  }
+
+  function clearDive() {
+    window.removeEventListener("pointerdown", cancelProject, true);
+    window.removeEventListener("click", cancelProject, true);
+    window.removeEventListener("keydown", cancelProject, true);
+    diveFlight?.kill();
+    diveFlight = undefined;
+    diveFrame?.remove();
+    diveFrame = undefined;
+  }
+
+  function restoreField() {
+    if (!leaving) return;
+    clearDive();
     leaving = false;
+    index.inert = false;
     if (stage.contains(document.activeElement))
       (document.activeElement as HTMLElement).blur();
     root.classList.remove("is-leaving");
     document.documentElement.classList.remove("field-leaving");
-    for (const el of root.querySelectorAll<HTMLElement>(
-      ".tile-plate, .stack-card__title, .stack-card__summary",
-    ))
+    for (const el of root.querySelectorAll<HTMLElement>(".tile-plate"))
       el.style.viewTransitionName = "";
-    gsap.set(".stack-card__title, .stack-card__summary", {
-      clearProps: "transform,fontSize,width,maxWidth",
-    });
-    gsap.set(".tile-plate img", { clearProps: "borderRadius" });
-    sessionStorage.removeItem("arrive");
-    tYaw = cam.yaw;
-    gsap.to(scatter, {
-      ...Object.fromEntries(scatter.map((_, j) => [j, 0])),
-      duration: 0.9,
-      ease: "expo.out",
-    });
-    gsap.to(cam, {
-      flat: 0,
-      lift: 0,
-      ox: 0,
-      oy: 0,
-      zoom: 1,
-      duration: 0.9,
-      ease: "expo.out",
-      onUpdate: () => void (dirty = true),
-      onComplete: () => void (authored = false),
-    });
+    for (const el of root.querySelectorAll<HTMLElement>(".tile-plate img"))
+      el.style.borderRadius = "";
+    saveSession("arrive", null);
+    if (cam.flat === 1) turn = 0;
+    invalidateLayers();
+    refreshCursor();
+    unpose(root.querySelectorAll<HTMLElement>(CARD_TEXT));
+    if (reduced) return;
+    const from = [...scatter];
+    const back = { duration: 0.9, ease: expoOut };
+    returnFlight = timeline(drawLayers, () => (returnFlight = undefined))
+      .add((p) => from.forEach((v, j) => (scatter[j] = v * (1 - p))), back)
+      .to(cam, { flat: 0, lift: 0, ox: 0, oy: 0, zoom: 1 }, back);
+  }
+
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    if (root.dataset.view === "field") measure();
+    restoreField();
   });
 
   window.addEventListener("pagehide", () => {
+    if (swap) settle();
+    stop();
+    clearDive();
     if (!leaving) writeCam(tPos, tYaw);
   });
 
-  let frame = 0;
+  function schedule() {
+    if (!frame && (swap || root.dataset.view === "field"))
+      frame = requestAnimationFrame(tick);
+  }
+
+  function invalidate() {
+    dirty = true;
+    schedule();
+  }
+
+  function invalidateLayers() {
+    layerPosition = undefined;
+    invalidate();
+  }
+
+  function invalidateLeader() {
+    leaderStale = true;
+    schedule();
+  }
+
+  function approach(
+    value: number,
+    target: number,
+    ease: number,
+    threshold: number,
+    elapsed: number,
+  ) {
+    const delta = target - value;
+    return reduced || Math.abs(delta) <= threshold
+      ? target
+      : target - delta * (1 - ease) ** (elapsed * 60);
+  }
+
   function tick() {
-    frame = requestAnimationFrame(tick);
+    frame = 0;
     if (leaderStale) {
       leaderStale = false;
       drawLeader();
     }
-    let moving = authored;
-
-    if (settled()) {
-      const ease = reduced ? 1 : 0.1;
-      cam.pos += (tPos - cam.pos) * ease;
-      cam.yaw += (tYaw - cam.yaw) * ease;
-      const tiltGoal = dragging ? tTilt - 6 : tTilt;
-      cam.tilt += (tiltGoal - cam.tilt) * 0.08;
-      moving ||=
-        Math.abs(tPos - cam.pos) > 0.0005 ||
-        Math.abs(tYaw - cam.yaw) > 0.01 ||
-        Math.abs(tiltGoal - cam.tilt) > 0.01;
-    }
-
-    if (!moving && !dirty) return;
+    if (!dirty) return;
     dirty = false;
+    const now = performance.now();
+    const gone = clock ? (now - clock) / 1000 : 1 / 60;
+    const elapsed = gone > 0.5 ? 0.033 : gone;
+
+    if (!leaving) {
+      const tiltGoal = dragging && !reduced ? tTilt - 6 : tTilt;
+      cam.pos = approach(cam.pos, tPos, 0.1, 0.0005, elapsed);
+      cam.yaw = approach(cam.yaw, tYaw, 0.1, 0.01, elapsed);
+      cam.tilt = approach(cam.tilt, tiltGoal, 0.08, 0.01, elapsed);
+      dirty = cam.pos !== tPos || cam.yaw !== tYaw || cam.tilt !== tiltGoal;
+    }
+    if (swap?.advance(elapsed)) dirty = true;
+    else if (swap) settle();
+
     render();
+    clock = dirty ? now : 0;
+    if (dirty) schedule();
   }
 
-  const start = () => {
-    if (!frame) frame = requestAnimationFrame(tick);
-  };
-  const stop = () => {
+  function drawLayers() {
     cancelAnimationFrame(frame);
-    frame = 0;
-  };
+    layerPosition = undefined;
+    dirty = true;
+    tick();
+  }
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    frame = clock = 0;
+    dirty = leaderStale = false;
+  }
+
+  info.addEventListener("transitionend", (event) => {
+    if (event.propertyName === "transform") invalidateLeader();
+  });
 
   // The entrance is CSS; input on the field cuts it short.
   function intro() {
-    authored = true;
     const opts = { capture: true, signal: early.signal };
     root.addEventListener("pointerdown", land, opts);
     root.addEventListener("wheel", land, opts);
-    window.addEventListener("keydown", fieldKey, opts);
-    void arrive()
+    void onScreen()
       .then(() =>
         Promise.allSettled(
           [stack, ...layers]
@@ -907,40 +856,29 @@ function initField(root: HTMLElement) {
       .then(land);
   }
 
-  function fieldKey(event: KeyboardEvent) {
-    if (/^(Arrow|Enter$)/.test(event.key)) land();
-  }
-
   function land() {
     if (live) return;
     live = true;
     early.abort();
     root.classList.add("is-live");
-    authored = false;
     render();
-  }
-
-  // Head.astro hides the stack until WebKit finishes the transition.
-  function arrive(): Promise<void> {
-    if (!WEBKIT) return onScreen();
-    return Promise.resolve(window.pageReveal)
-      .then((vt) => vt?.finished)
-      .then(() => void (dirty = true));
   }
 
   function setView(view: View, persist = true) {
     root.dataset.view = view;
+    stage.inert = view === "list";
     document.documentElement.classList.toggle("shell-fixed", view === "field");
     pressView(view);
-    if (persist) sessionStorage.setItem(VIEW_KEY, view);
+    if (persist) saveSession(VIEW_KEY, view);
     if (view === "field") {
       measure();
-      dirty = true;
-      start();
     } else {
-      stop();
       setHot(null);
-      window.scrollTo(0, 0);
+      if (!root.classList.contains("is-swapping")) {
+        stop();
+        if (live || !index.contains(document.activeElement))
+          window.scrollTo(0, 0);
+      }
     }
     refreshCursor();
   }
@@ -952,8 +890,24 @@ function initField(root: HTMLElement) {
     if (btn) switchView(btn.dataset.viewBtn as View);
   });
 
-  index.addEventListener("focusin", () => {
-    if (root.dataset.view !== "list" && !swapping) setView("list", false);
+  index.addEventListener("focusin", (event) => {
+    const link = event.target;
+    if (!(link instanceof HTMLAnchorElement) || leaving) return;
+    if (root.dataset.view !== "list") {
+      abandon();
+      land();
+      setView("list", false);
+    }
+    if (!link.matches(":focus-visible")) return;
+    if (swap) settle();
+    const box = link.getBoundingClientRect();
+    const top =
+      document.querySelector(".shell-top")?.getBoundingClientRect().bottom ?? 0;
+    const bottom =
+      document.querySelector(".shell-dock")?.getBoundingClientRect().top ??
+      innerHeight;
+    if (box.top < top || box.bottom > bottom)
+      link.scrollIntoView({ block: "center", behavior: "instant" });
   });
 
   function pressView(view: View) {
@@ -963,171 +917,193 @@ function initField(root: HTMLElement) {
 
   const wrap = (deg: number) => (((deg % 360) + 540) % 360) - 180;
 
-  function switchView(view: View) {
-    if (view === root.dataset.view || !settled()) return;
-    land();
-    if (reduced) return setView(view);
-    pressView(view);
-    swapping = authored = true;
-    setHot(null);
-    refreshCursor();
-    preview.classList.remove("is-visible");
-    root.classList.add("is-swapping");
-    index.classList.add("is-dealing");
-    parallaxX = parallaxY = 0;
-    tPos = Math.round(clamp(tPos, 0, last));
-    if (view === "list") dealOut();
-    else gatherIn();
-  }
-
-  const finish = () => {
-    swapping = authored = false;
-    refreshCursor();
-  };
-
-  function dealOut() {
+  function aimTurn() {
+    if (uprightness() < 1) return;
     const yaw = wrap(cam.yaw);
     tYaw += yaw - cam.yaw;
     cam.yaw = yaw;
-    const flatten = { yaw: fullTurn(yaw), flat: 1 };
-    gsap
-      .timeline({
-        onUpdate: () => void (dirty = true),
-        onComplete: () => {
-          const tiles = flatTiles();
-          setView("list");
-          fly(true, tiles, rowBoxes(), () => {
-            root.classList.remove("is-swapping");
-            finish();
-          });
-        },
-      })
-      .to(cam, { pos: tPos, duration: 0.35, ease: "power2.out" }, 0)
-      .to(cam, { ...flatten, duration: 0.75, ease: "expo.inOut" }, 0);
+    turn = fullTurn(yaw);
   }
 
-  function gatherIn() {
-    const rows = rowBoxes();
-    document.documentElement.classList.add("shell-fixed");
-    measure();
-    tYaw = wrap(tYaw);
-    Object.assign(cam, { pos: tPos, yaw: fullTurn(tYaw), flat: 1 });
-    Object.assign(cam, { tilt: TILT, lift: 0, ox: 0, oy: 0, zoom: 1 });
-    scatter.fill(0);
-    render();
-    fly(false, flatTiles(), rows, () => {
-      setView("field");
+  function switchView(view: View) {
+    if (view === root.dataset.view) return;
+    abandon();
+    land();
+    restoreField();
+    dragging = false;
+    root.classList.remove("is-dragging");
+    scrubId = slideId = -1;
+    scrub.classList.remove("is-scrubbing");
+    wheelAcc = 0;
+    preview.classList.remove("is-visible");
+    tPos = Math.round(clamp(tPos, 0, last));
+    if (reduced) return setView(view);
+    aimTurn();
+    root.classList.add("is-swapping");
+    index.inert = view === "field";
+    setView(view);
+    swap ??= deal(view === "field");
+    swap.measure();
+    drawLayers();
+  }
+
+  function settle() {
+    swap?.clear();
+    swap = undefined;
+    away.fill(0);
+    root.classList.remove("is-swapping");
+    index.inert = leaving;
+    if (root.dataset.view === "list") {
+      returnFlight?.finish();
+      stop();
+    } else {
       window.scrollTo(0, 0);
-      root.classList.remove("is-swapping");
-      index.classList.remove("is-dealing");
-      render();
-      gsap.to(cam, {
-        yaw: tYaw,
-        flat: 0,
-        duration: 1.1,
-        ease: "expo.inOut",
-        onUpdate: () => void (dirty = true),
-        onComplete: finish,
-      });
-    });
+      invalidateLayers();
+    }
+    refreshCursor();
   }
 
-  const flatTiles = () =>
-    layers.map((el) => ({
-      box: el.getBoundingClientRect(),
-      alpha: Number(el.style.opacity || 1),
-    }));
+  function deal(dealt: boolean) {
+    const chrome = [
+      ...index.querySelectorAll<HTMLElement>(
+        ".field-index__count, .field-index__year h2",
+      ),
+    ];
+    const end = DEAL.at + DEAL.stagger * last + DEAL.land;
+    let time = dealt ? end : 0;
+    let rate = 0;
+    const span = (at: number, duration: number) =>
+      clamp((time - at) / duration, 0, 1);
 
-  const rowBoxes = () => {
-    const rows: { link: HTMLElement; box: DOMRect }[] = [];
-    for (const li of index.querySelectorAll<HTMLElement>("li[data-row]")) {
-      const link = li.querySelector<HTMLElement>("a")!;
-      rows[Number(li.dataset.row)] = {
-        link,
-        box: link.getBoundingClientRect(),
-      };
-    }
-    return rows;
-  };
+    const tiles = [...index.querySelectorAll<HTMLElement>("li[data-row]")].map(
+      (row, k) => {
+        const i = Number(row.dataset.row);
+        const link = row.querySelector<HTMLElement>("a")!;
+        const ghost = document.createElement("div");
+        ghost.className = "field-ghost";
+        const rim = document.createElement("div");
+        rim.className = "field-ghost__rim";
+        const surface = document.createElement("div");
+        surface.className = "field-ghost__surface";
+        const face = layers[i]
+          .querySelector<HTMLElement>(".layer-face")!
+          .cloneNode(true) as HTMLElement;
+        ghost.append(rim, surface, face);
+        settleLoading(ghost);
+        const box = { x: 0, y: 0, width: 0, height: 0 };
 
-  function fly(
-    toRows: boolean,
-    tiles: ReturnType<typeof flatTiles>,
-    rows: ReturnType<typeof rowBoxes>,
-    done: () => void,
-  ) {
-    const chrome = index.querySelectorAll<HTMLElement>(
-      ".field-index__count, .field-index__year h2",
-    );
-    const dir = toRows ? DEAL.out : DEAL.in;
-    const links = rows.map((row) => row.link);
-    const ghosts = layers.map((layer, i) => {
-      const el = document.createElement("div");
-      el.className = "field-ghost";
-      el.classList.toggle("is-active", i === active);
-      el.append(layer.querySelector(".layer-face")!.cloneNode(true));
-      settleLoading(el);
-      return el;
-    });
-    [...ghosts.keys()]
-      .sort((a, b) => tiles[a].box.width - tiles[b].box.width)
-      .forEach((i) => root.append(ghosts[i]));
+        const measure = () => {
+          const { left, top, width, height } = row.getBoundingClientRect();
+          box.x = left + width / 2;
+          box.y = top + height / 2 + scrollY;
+          box.width = width;
+          box.height = height;
+          ghost.style.width = ghost.style.height = `${size}px`;
+          ghost.style.margin = `${size / -2}px`;
+        };
 
-    const tl = gsap.timeline({
-      defaults: { ease: "power2.out" },
-      onComplete: () => {
-        done();
-        ghosts.forEach((g) => g.remove());
-        gsap.set([...links, ...chrome], { clearProps: "opacity,transform" });
+        const draw = () => {
+          const at = DEAL.at + k * DEAL.stagger;
+          const flown = span(at, DEAL.fly);
+          const across = expoInOut(flown);
+          const down = quintInOut(flown);
+          const sway = Math.sin(Math.PI * flown) ** 2;
+          const shown = span(at + 0.28, 0.18);
+          const width = mix(size, box.width, across);
+          const height = mix(size, box.height, down);
+          const paint = (node: HTMLElement, inset: number) => {
+            const sx = Math.max(0, width - 2 * inset) / size;
+            const sy = Math.max(0, height - 2 * inset) / size;
+            const r = mix(8, 2, across) - inset;
+            node.style.transform = `scale(${sx}, ${sy})`;
+            if (sx && sy) node.style.borderRadius = `${r / sx}px / ${r / sy}px`;
+          };
+          away[i] = across;
+          ghost.classList.toggle("is-active", i === active);
+          ghost.style.transform =
+            `${flightMatrix(layers[i], box.x, box.y - scrollY, across, down)} ` +
+            `rotate(${(k % 2 ? 1 : -1) * (5 + (i % 3) * 2) * sway}deg)`;
+          ghost.style.opacity = String(
+            mix(Number(layers[i].style.opacity), 1, span(at, 0.15)) *
+              (1 - span(at + 0.32, 0.16)),
+          );
+          paint(rim, 0);
+          paint(surface, i === active ? 1.5 : 1);
+          face.style.transform = `scale(${Math.min(width, height) / size})`;
+          face.style.opacity = String(1 - span(at, 0.25));
+          pose(link, shown, -16 * (1 - shown), 0);
+          link.style.pointerEvents = shown < 0.5 ? "none" : "";
+        };
+
+        return { i, link, ghost, measure, draw };
       },
-    });
-    tl.fromTo(
-      chrome,
-      { opacity: +!toRows },
-      { opacity: +toRows, duration: 0.4, stagger: 0.08 },
-      dir.chromeAt,
     );
-    if (toRows) tl.call(() => index.classList.remove("is-dealing"), [], 0.15);
+    for (const { ghost } of [...tiles].sort((a, b) => b.i - a.i))
+      root.append(ghost);
 
-    const order = [...index.querySelectorAll<HTMLElement>("li[data-row]")];
-    order.forEach((li, k) => {
-      const i = Number(li.dataset.row);
-      const g = ghosts[i];
-      const face = g.firstElementChild as HTMLElement;
-      const { box, alpha } = tiles[i];
-      const [from, to, fromAlpha, toAlpha] = toRows
-        ? [box, rows[i].box, alpha, 0]
-        : [rows[i].box, box, 0, alpha];
-      const at = k * 0.055;
-      const tilt = (k % 2 ? 1 : -1) * dir.sign * (5 + (i % 3) * 2);
-      const { left: x, top: y, width, height } = from;
-      gsap.set(g, { x, y, width, height, opacity: fromAlpha });
-      gsap.set(face, { borderRadius: dir.radius[0] });
-      gsap.set(face.children, { opacity: +toRows });
-      const glide = { duration: 0.8, ease: "expo.inOut" };
-      tl.to(g, { opacity: 1, duration: 0.25 }, at)
-        .to(g, { x: to.left, width: to.width, ...glide }, at)
-        .to(
-          g,
-          { y: to.top, height: to.height, ...glide, ease: "power4.inOut" },
-          at,
-        )
-        .to(face, { borderRadius: dir.radius[1], ...glide }, at)
-        .to(g, { rotation: tilt, duration: 0.4 }, at)
-        .to(g, { rotation: 0, duration: 0.45, ease: "back.out(2.5)" }, at + 0.4)
-        .to(
-          face.children,
-          { opacity: +!toRows, duration: 0.3 },
-          at + dir.faceAt,
-        )
-        .to(g, { opacity: toAlpha, duration: 0.35 }, at + dir.fadeAt)
-        .fromTo(
-          links[i],
-          { opacity: +!toRows, x: dir.linkX[0] },
-          { opacity: +toRows, x: dir.linkX[1], duration: dir.linkDur },
-          at + dir.linkAt,
+    return {
+      get flat() {
+        return cubicInOut(span(0, DEAL.flatten));
+      },
+      advance(elapsed: number) {
+        const goal =
+          (root.dataset.view === "list" ? 1 : -1) * (leaving ? 3 : 1);
+        rate += clamp(goal - rate, -20 * elapsed, 20 * elapsed);
+        time = clamp(time + rate * elapsed * DEAL.pace, 0, end);
+        layerPosition = undefined;
+        return time !== (goal > 0 ? end : 0);
+      },
+      measure: () => tiles.forEach((tile) => tile.measure()),
+      draw() {
+        index.classList.toggle(
+          "is-dealing",
+          root.dataset.view === "field" || time < 0.2,
         );
-    });
+        chrome.forEach(
+          (el, k) => (el.style.opacity = String(span(0.32 + k * 0.03, 0.2))),
+        );
+        for (const tile of tiles) tile.draw();
+      },
+      clear() {
+        index.classList.remove("is-dealing");
+        const links = tiles.map(({ link }) => link);
+        for (const link of links) link.style.pointerEvents = "";
+        unpose([...links, ...chrome]);
+        for (const { ghost } of tiles) ghost.remove();
+      },
+    };
+  }
+
+  function flightMatrix(
+    layer: HTMLElement,
+    x: number,
+    y: number,
+    across: number,
+    down: number,
+  ) {
+    const m = new DOMMatrix(
+      `translate(${originX}px, ${originY}px) perspective(${PERSPECTIVE}px) ` +
+        `${stack.style.transform} ${layer.style.transform}`,
+    );
+    const from = (value: number) => value / m.m44;
+    return `matrix3d(${[
+      mix(from(m.m11), 1, across),
+      mix(from(m.m12), 0, down),
+      0,
+      mix(from(m.m14), 0, across),
+      mix(from(m.m21), 0, across),
+      mix(from(m.m22), 1, down),
+      0,
+      mix(from(m.m24), 0, across),
+      0,
+      0,
+      1,
+      0,
+      mix(from(m.m41), x, across),
+      mix(from(m.m42), y, down),
+      0,
+      1,
+    ].join(", ")})`;
   }
 
   onPointerChange((mouse) => {
@@ -1135,23 +1111,39 @@ function initField(root: HTMLElement) {
     setHot(null);
     preview.classList.remove("is-visible");
     parallaxX = parallaxY = 0;
-    dirty = true;
+    invalidate();
   });
 
-  const previewX = (x: number) => x + 96;
-  const px = gsap.quickTo(preview, "x", { duration: 0.5, ease: "power3" });
-  const py = gsap.quickTo(preview, "y", { duration: 0.5, ease: "power3" });
+  const previews = new Map<HTMLElement, Node>();
+  const place = previewPosition(preview, 96, 100);
+  const movePreview = (event: PointerEvent) => {
+    const { x, y } = place(event.clientX, event.clientY);
+    preview.style.translate = `${x}px ${y}px`;
+  };
   index.addEventListener("pointerover", (event) => {
-    if (event.pointerType !== "mouse" || swapping) return;
-    const row = (event.target as Element).closest<HTMLElement>("li[data-row]");
+    if (event.pointerType !== "mouse" || root.dataset.view !== "list") return;
+    const row = (event.target as Element)
+      .closest("a")
+      ?.closest<HTMLElement>("li[data-row]");
     if (!row) return;
-    const plate = layers[Number(row.dataset.row)]?.querySelector(".tile-plate");
-    if (plate) {
-      preview.replaceChildren(plate.cloneNode(true));
+    let copy = previews.get(row);
+    if (!copy) {
+      const plate =
+        layers[Number(row.dataset.row)]?.querySelector(".tile-plate");
+      if (!plate) return;
+      copy = plate.cloneNode(true);
+      previews.set(row, copy);
+    }
+    if (preview.firstChild !== copy) {
+      preview.replaceChildren(copy);
       settleLoading(preview);
     }
-    if (!preview.classList.contains("is-visible"))
-      gsap.set(preview, { x: previewX(event.clientX), y: event.clientY - 100 });
+    if (getComputedStyle(preview).opacity === "0") {
+      preview.style.transitionProperty = "opacity, scale";
+      movePreview(event);
+      void preview.offsetWidth;
+      preview.style.transitionProperty = "";
+    }
     preview.classList.add("is-visible");
   });
   index.addEventListener("pointerout", (event) => {
@@ -1160,21 +1152,27 @@ function initField(root: HTMLElement) {
       preview.classList.remove("is-visible");
   });
   index.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse") return;
-    px(previewX(event.clientX));
-    py(event.clientY - 100);
+    if (
+      event.pointerType !== "mouse" ||
+      !preview.classList.contains("is-visible")
+    )
+      return;
+    movePreview(event);
   });
 
   window.addEventListener("resize", () => {
-    if (root.dataset.view !== "field") return;
+    if (!swap && root.dataset.view !== "field") return;
     measure();
+    swap?.measure();
   });
 
   new ResizeObserver(() => {
-    if (narrow && root.dataset.view === "field") measure();
+    if (root.dataset.view !== "field") return;
+    if (narrow) measure();
+    else invalidateLeader();
   }).observe(info);
 
-  const savedView = sessionStorage.getItem(VIEW_KEY) as View | null;
+  const savedView = root.dataset.view;
   setView(savedView === "list" ? "list" : "field", false);
   if (root.dataset.view === "field") intro();
   else land();
@@ -1187,26 +1185,34 @@ declare global {
   }
 }
 
-interface HeroSpot {
-  x: number;
-  y: number;
-  width: number;
-  font: number;
+function mountHero(index: number) {
+  const template = document.querySelector<HTMLTemplateElement>(
+    `template[data-project-hero="${index}"]`,
+  );
+  if (!template) return null;
+  const frame = document.createElement("div");
+  frame.inert = true;
+  frame.style.cssText =
+    "position:fixed;inset:0;visibility:hidden;overflow:hidden scroll;pointer-events:none";
+  frame.append(template.content.cloneNode(true));
+  const plate = frame.querySelector<HTMLElement>(".entry-plate");
+  const text = frame.querySelectorAll<HTMLElement>(".entry-title, .entry-sub");
+  if (!plate || !text.length) return null;
+  for (const el of frame.querySelectorAll("[data-reveal]"))
+    el.removeAttribute("data-reveal");
+  for (const el of text) el.style.visibility = "visible";
+  plate.style.viewTransitionName = "none";
+  document.body.append(frame);
+  return { frame, plate, text };
 }
 
-interface HeroSpots {
-  title: HeroSpot;
-  sub: HeroSpot;
-  plate: HeroSpot;
-}
-
-function heroKey(layer: HTMLAnchorElement) {
-  return `hero:v7:${new URL(layer.href).pathname}:${innerWidth}x${innerHeight}`;
-}
-
-function readSpots(layer: HTMLAnchorElement): HeroSpots | null {
-  const spots = parseStored(() => localStorage.getItem(heroKey(layer)));
-  return spots?.plate ? spots : null;
+function saveSession(key: string, value: string | null) {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch {
+    return;
+  }
 }
 
 function parseStored(read: () => string | null) {
@@ -1215,6 +1221,19 @@ function parseStored(read: () => string | null) {
   } catch {
     return null;
   }
+}
+
+function pose(el: HTMLElement, opacity: number, x: number, y: number) {
+  el.style.opacity = String(opacity);
+  el.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0)` : "";
+}
+
+function unpose(els: Iterable<HTMLElement>) {
+  for (const el of els) el.style.opacity = el.style.transform = "";
+}
+
+function mix(from: number, to: number, p: number) {
+  return from + (to - from) * p;
 }
 
 function pad(n: number) {
@@ -1229,7 +1248,7 @@ function readCam(): { pos: number; yaw: number } | null {
 }
 
 function writeCam(pos: number, yaw: number) {
-  sessionStorage.setItem(CAM_KEY, JSON.stringify({ pos, yaw }));
+  saveSession(CAM_KEY, JSON.stringify({ pos, yaw }));
 }
 
 // Copies of a plate don't get the inline script's cleanup.
@@ -1244,6 +1263,6 @@ function fullTurn(deg: number) {
   return deg >= 0 ? 360 : -360;
 }
 
-function modified(event: MouseEvent) {
+function modified(event: MouseEvent | KeyboardEvent) {
   return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }

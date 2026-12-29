@@ -111,4 +111,11 @@ const sections = headings.filter((h) => h.depth === minDepth).length;
   .toc__link.active::before {
     scale: 1;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toc__link,
+    .toc__link::before {
+      transition: none;
+    }
+  }
 </style>

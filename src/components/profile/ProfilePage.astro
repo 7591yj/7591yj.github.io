@@ -27,9 +27,62 @@ const profile = getProfile(locale);
           )
         }
       </h1>
+      <script is:inline>
+        (function () {
+          if (!document.documentElement.classList.contains("js-motion")) return;
+          const heading = document.querySelector("[data-split]");
+          const original = heading.cloneNode(true);
+          const texts = document.createTreeWalker(
+            heading,
+            NodeFilter.SHOW_TEXT,
+          );
+          const char = document.createRange();
+          const line = document.createRange();
+          const lines = [];
+          let bottom = Infinity;
+          line.setStart(heading, 0);
+          while (texts.nextNode()) {
+            const node = texts.currentNode;
+            for (let i = 0; i < node.length; i++) {
+              char.setStart(node, i);
+              char.setEnd(node, i + 1);
+              const rect = char.getBoundingClientRect();
+              if (!rect.width) continue;
+              if (rect.top + rect.height / 2 > bottom) {
+                line.setEnd(node, i);
+                lines.push(line.cloneContents());
+                line.setStart(node, i);
+              }
+              bottom = rect.bottom;
+            }
+          }
+          line.setEnd(heading, heading.childNodes.length);
+          lines.push(line.cloneContents());
+
+          heading.replaceChildren(
+            ...lines.map((line, i) => {
+              const mask = document.createElement("span");
+              const text = document.createElement("span");
+              mask.className = "split-line";
+              mask.style.setProperty("--line", i);
+              text.append(line);
+              mask.append(text);
+              return mask;
+            }),
+          );
+          heading.lastChild.addEventListener("animationend", function () {
+            heading.replaceChildren(...original.childNodes);
+          });
+        })();
+      </script>
     </header>
 
-    <section class="profile-facts" data-reveal aria-label={t("about.title")}>
+    <section
+      class="profile-facts"
+      data-reveal
+      style="--order: 1"
+      aria-label={t("about.title")}
+    >
       <dl>
         {
           profile.facts.map((fact) => (
@@ -57,8 +110,8 @@ const profile = getProfile(locale);
     </section>
 
     {
-      profile.sections.map((section) => (
-        <section class="ledger" data-reveal>
+      profile.sections.map((section, i) => (
+        <section class="ledger" data-reveal style={`--order: ${i + 2}`}>
           <h2 class="kicker">
             <span>{section.title}</span>
             <span>{String(section.entries.length).padStart(2, "0")}</span>
@@ -110,6 +163,7 @@ const profile = getProfile(locale);
 
   .profile-statement {
     max-width: 22ch;
+    overflow-wrap: anywhere;
   }
 
   .profile-statement em {

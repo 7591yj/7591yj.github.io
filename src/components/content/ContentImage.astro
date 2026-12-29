@@ -1,12 +1,16 @@
 ---
+import ArticleImage from "./ArticleImage.astro";
+import { articleSizes, gridSizes } from "../../lib/articleImages";
+
 interface Props {
+  grid?: boolean;
   src: string;
   alt?: string;
   caption?: string;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
 }
 
-const { src, alt = "", caption, size = "xl" } = Astro.props;
+const { src, alt = "", caption, size = "xl", grid } = Astro.props;
 
 const sizeMap: Record<string, string> = {
   xs: "320px",
@@ -21,13 +25,14 @@ const sizeMap: Record<string, string> = {
   class={`content-image content-image--${size}`}
   style={`max-width: ${sizeMap[size]}`}
 >
-  <img
-    src={src}
-    alt={alt}
-    class="content-image__img"
-    loading="lazy"
-    decoding="async"
-  />
+  <a href={src}>
+    <ArticleImage
+      src={src}
+      sizes={grid ? gridSizes : articleSizes}
+      alt={alt}
+      class="content-image__img"
+    />
+  </a>
   {caption && <figcaption class="content-image__caption">{caption}</figcaption>}
 </figure>
 
@@ -36,9 +41,15 @@ const sizeMap: Record<string, string> = {
     margin: 2rem auto;
   }
 
+  .content-image a {
+    display: block;
+    cursor: zoom-in;
+  }
+
   .content-image__img {
     display: block;
     width: 100%;
+    height: auto;
     object-fit: contain;
     border-radius: 0.375rem;
     background: var(--color-bg-secondary);

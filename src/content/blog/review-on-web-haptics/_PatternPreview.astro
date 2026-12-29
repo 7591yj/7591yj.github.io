@@ -1,0 +1,71 @@
+---
+import { PATTERNS } from "./_patterns";
+
+const cards = PATTERNS.map(({ name, pulses }) => {
+  const total = pulses.reduce(
+    (sum, { delay = 0, duration }) => sum + delay + duration,
+    0,
+  );
+  const pct = (ms: number) => `${(ms / total) * 100}%`;
+  const bars = pulses.map(({ delay = 0, duration, intensity = 0.5 }) => ({
+    gap: delay > 0 && `width: ${pct(delay)}`,
+    bar: `width: ${pct(duration)}; height: ${Math.round(4 + intensity * 24)}px; opacity: ${0.4 + intensity * 0.6}`,
+  }));
+  return { name, bars };
+});
+---
+
+<section
+  class="solutions-inline pattern-preview"
+  aria-label="Haptic pattern showcase"
+>
+  <div class="pattern-preview__grid" data-pattern-demo>
+    {
+      cards.map(({ name, bars }) => (
+        <button class="pattern-card" aria-label={`Try ${name} pattern`}>
+          <div class="pulse-viz" aria-hidden="true">
+            {bars.map(({ gap, bar }) => (
+              <span class="pulse-viz__segment">
+                {gap && <span class="pulse-viz__gap" style={gap} />}
+                <span class="pulse-viz__bar" style={bar} />
+              </span>
+            ))}
+          </div>
+          <span class="pattern-card__name">{name}</span>
+        </button>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  import { haptics } from "./_haptics";
+  import { PATTERNS } from "./_patterns";
+
+  const cards = document.querySelectorAll<HTMLButtonElement>(
+    "[data-pattern-demo] button",
+  );
+  let playing: HTMLButtonElement | null = null;
+
+  const setPlaying = (next: HTMLButtonElement | null) => {
+    playing = next;
+    for (const card of cards) {
+      card.classList.toggle("is-active", card === next);
+      card.disabled = next !== null && card !== next;
+    }
+  };
+
+  setPlaying(null);
+
+  cards.forEach((card, i) => {
+    card.addEventListener("click", async () => {
+      if (playing) return;
+      setPlaying(card);
+      try {
+        await haptics.trigger(PATTERNS[i].pulses);
+      } finally {
+        setPlaying(null);
+      }
+    });
+  });
+</script>

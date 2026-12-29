@@ -1,0 +1,28 @@
+<script is:inline>
+  customElements.whenDefined("astro-dev-toolbar").then(() => {
+    const toolbar = document.querySelector("astro-dev-toolbar")?.shadowRoot;
+    if (!toolbar) return;
+    const styles = new CSSStyleSheet();
+    styles.replaceSync(`
+      @media (max-width: 719px) {
+        #dev-toolbar-root, #dev-toolbar-root[data-hidden] {
+          bottom: 4.125rem;
+        }
+        #dev-toolbar-root[data-hidden] {
+          scale: 0.55;
+          transform-origin: bottom right;
+        }
+        #dev-bar-hitbox-above, #dev-bar-hitbox-below {
+          display: none;
+        }
+        astro-dev-toolbar-window {
+          bottom: 7.5rem;
+          max-height: min(480px, 100dvh - 8rem);
+        }
+      }
+    `);
+    toolbar.adoptedStyleSheets.push(styles);
+    for (const app of toolbar.querySelectorAll("astro-dev-toolbar-app-canvas"))
+      app.shadowRoot?.adoptedStyleSheets.push(styles);
+  });
+</script>

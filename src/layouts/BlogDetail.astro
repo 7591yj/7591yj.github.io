@@ -6,34 +6,19 @@ import { SITE_NAME } from "../consts";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { useTranslations } from "../i18n/ui";
 import { render } from "astro:content";
-import { getBlogPosts, type BlogPostEntry } from "../lib/content";
-import { locales } from "../i18n/ui";
-import { mdxComponents } from "../components/content/mdxComponents";
+import type { BlogPostEntry } from "../lib/content";
+import type { Alternates } from "./Shell.astro";
 
 interface Props {
   entry: BlogPostEntry;
+  alternates: Alternates;
 }
 
-const { entry } = Astro.props;
+const { entry, alternates } = Astro.props;
 const { title, date, description, tags } = entry.data;
-const { locale, slug } = entry;
+const { locale } = entry;
 const { Content, headings } = await render(entry.source);
 const t = useTranslations(locale);
-const alternates = Object.fromEntries(
-  await Promise.all(
-    locales
-      .filter((other) => other !== locale)
-      .map(async (other) => {
-        const translation = (await getBlogPosts(other)).find(
-          (post) => post.slug === slug,
-        );
-        return [
-          other,
-          translation?.url ?? getRelativeLocaleUrl(other, "/blog"),
-        ];
-      }),
-  ),
-);
 
 const meta: MetaItem[] = [
   { label: t("meta.date"), value: formatDate(date) },
@@ -60,5 +45,5 @@ const meta: MetaItem[] = [
   backLinkLabel={t("shell.backWriting")}
   headings={headings}
 >
-  <Content components={mdxComponents} />
+  <Content />
 </DetailLayout>

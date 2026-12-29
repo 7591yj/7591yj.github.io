@@ -17,7 +17,7 @@ type Resolver = (el: Element | null) => Aim | null | undefined;
 const POS_KEY = "cursor-pos";
 const POS_MAX_AGE_MS = 10_000;
 const TRAIL_LERP = 0.36;
-const HEADING = ".prose :is(h3, h4, h5)[id]";
+const HEADING = ".prose :is(h3, h4, h5)[id], .prose a.heading-anchor";
 const BUTTON_TYPES =
   "[type='button'], [type='submit'], [type='reset'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']";
 const NON_TEXT_INPUT = `input:is(${BUTTON_TYPES})`;
@@ -66,7 +66,11 @@ function syncNativeCursor() {
 function set({ state, label: text, framed = false }: Aim) {
   if (!el || !label) return;
   if (state !== "hidden" && (!usingMouse() || !inViewport)) return;
-  for (const layer of [el, trail, hud]) if (layer) layer.dataset.state = state;
+  if (el.dataset.state !== state) {
+    el.dataset.state = state;
+    if (trail) trail.dataset.state = state;
+    if (hud) hud.dataset.state = state;
+  }
   el.classList.toggle("is-framed", framed);
   trail?.classList.toggle("is-framed", framed);
 
@@ -202,13 +206,14 @@ function listen() {
   const follow = (event: PointerEvent) => {
     if (event.pointerType !== "mouse") return;
     const entering = !inViewport;
+    const moved = event.clientX !== x || event.clientY !== y;
     x = event.clientX;
     y = event.clientY;
     inViewport = true;
     leftViewport = false;
     savedForSwap = false;
     syncNativeCursor();
-    place(entering);
+    if (entering || moved) place(entering);
     aim(
       event.target instanceof Element
         ? event.target
@@ -342,4 +347,4 @@ function savedPos() {
   }
 }
 
-init();
+window.whenActive(init);

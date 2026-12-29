@@ -37,11 +37,13 @@ jobs:
       - name: Get cache week
         id: week
         run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - name: Cache Astro fonts
+      - name: Cache Astro fonts and images
         uses: actions/cache@v6
         with:
-          path: node_modules/.astro/fonts
-          key: astro-fonts-${{ hashFiles('astro.config.mjs', 'pnpm-lock.yaml') }}-${{ steps.week.outputs.week }}
+          path: |
+            node_modules/.astro/fonts
+            node_modules/.astro/assets
+          key: astro-fonts-${{ hashFiles('astro.config.mjs', 'pnpm-lock.yaml') }}-${{ steps.week.outputs.week }}-${{ hashFiles('src/**', 'public/**') }}
           restore-keys: |
             astro-fonts-${{ hashFiles('astro.config.mjs', 'pnpm-lock.yaml') }}-
             astro-fonts-

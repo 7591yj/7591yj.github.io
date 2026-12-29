@@ -5,10 +5,14 @@ description: "New NPM package simplifying haptics"
 tags: ["open-source", "review"]
 ---
 
-import SolutionsShowcase from "./_SolutionsShowcase.tsx";
-import HapticsNotice from "./_HapticsNotice.tsx";
-import PatternPreview from "./_PatternPreview.tsx";
-import IntensityMatrix from "./_IntensityMatrix.tsx";
+import designer from "./designer.webp";
+import HapticsNotice from "./_HapticsNotice.astro";
+import ResponsiveDemo from "./_ResponsiveDemo.astro";
+import FrameworksDemo from "./_FrameworksDemo.astro";
+import SpaDemo from "./_SpaDemo.astro";
+import PwaDemo from "./_PwaDemo.astro";
+import IntensityMatrix from "./_IntensityMatrix.astro";
+import PatternPreview from "./_PatternPreview.astro";
 import "./styles.css";
 
 <aside class="haptics-notice" role="note">
@@ -21,7 +25,7 @@ review. The demos on this page will not produce haptics on affected iOS devices.
 
 </aside>
 
-<HapticsNotice client:load />
+<HapticsNotice />
 
 [Let me go straight to the point](#web-haptics)
 
@@ -78,7 +82,7 @@ consistent spacing and typography. For example, one of the key techniques,
 </style>
 ```
 
-<SolutionsShowcase kind="responsive" client:load />
+<ResponsiveDemo />
 
 #### Frameworks
 
@@ -86,7 +90,7 @@ Frameworks have been a key contributor as well. [Bootstrap](https://getbootstrap
 or [Tailwind CSS](https://tailwindcss.com/) made it easy for devs to create
 responsive web, with consistent spacing and typography.
 
-<SolutionsShowcase kind="frameworks" client:load />
+<FrameworksDemo />
 
 #### Touch-first interactions
 
@@ -97,7 +101,7 @@ up bigger hit areas or avoiding hover-only menus.
 
 #### Single Page Apps
 
-<SolutionsShowcase kind="spa" client:load />
+<SpaDemo />
 
 SPAs made native app-like stateful navigation common.
 Represented by [React](https://react.dev/)/[Vue](https://vuejs.org/)/[Angular](https://angular.dev/)
@@ -108,7 +112,7 @@ history/back wrong - still, SPAs were revolutionary to the UX for web-apps.
 
 #### Progressive Web Apps
 
-<SolutionsShowcase kind="pwa" client:load />
+<PwaDemo />
 
 After SPA's solved the state managements and app-like navigations, PWA's have been
 the one that closes the native gap between native applications and web apps.
@@ -231,8 +235,10 @@ solution that makes the creation process - enjoyable.
 <div class="blog-img-centered">
   <ImageGrid columns={1}>
     <ImageContainer
-      src="https://7591yj.x02.me/i/P23K7.png"
-      alt="Using Jellyfin server"
+      src={designer}
+      href="https://7591yj.x02.me/i/P23K7.png"
+      sizes="auto, (min-width: 768px) 60vw, 100vw"
+      alt="Custom Haptic waveform designer and generated code"
     />
   </ImageGrid>
 </div>
@@ -254,7 +260,7 @@ trigger([{ duration: 30 }, { delay: 60, duration: 40, intensity: 1 }]);
   - in Android, `navigator.vibrate(number[])` with `PWM_CYCLE` approximates
     intensity via on/off duty cycle.
   - in iOS, it is implemented as click frequency: (`TOGGLE_MIN + (1 - intensity) * TOGGLE_MAX`)
-    <IntensityMatrix client:load />
+    <IntensityMatrix />
 - `delay` defines how long it will wait after the haptic beforehand fires in ms.
 
 That simplifies everything, which is much easier to use than just the pure
@@ -262,7 +268,7 @@ vibration API.
 
 I also have created some custom haptic patterns, let me demo you some.
 
-<PatternPreview client:load />
+<PatternPreview />
 
 The code is simple to manage as well:
 
